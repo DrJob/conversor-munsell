@@ -134,6 +134,20 @@
   .zona summary{font-size:12.5px;color:var(--tinta-suave);cursor:pointer;padding:4px 0}
   .zona table th,.zona table td{padding:6px 8px}
   .mini-chip{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--chip-borde);vertical-align:-2px;margin-right:6px}
+  /* medir block-in */
+  #blockinPanel{width:min(96vw,1500px);position:relative;left:50%;transform:translateX(-50%)}
+  .bi-fila{padding:6px 18px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .bi-fila .mini{padding:9px 12px;font-size:13px}
+  .bi-fila .activo{background:var(--acento-suave);border-color:var(--acento);color:var(--acento)}
+  #biEstado{font-size:13px;color:var(--tinta-suave)}
+  #biActivo{margin:6px 18px;padding:10px 12px;border-radius:8px;background:#fff;border:1px solid var(--papel-borde);font-size:14px}
+  #biActivo b.id{font-size:22px;margin-right:6px}
+  #biActivo .chipm{display:inline-block;width:22px;height:22px;border-radius:4px;border:1px solid var(--chip-borde);vertical-align:-5px;margin:0 6px}
+  #biScroll{margin:8px 18px;overflow:auto;border:2px solid var(--chip-borde);border-radius:6px;max-height:78vh;background:#fff}
+  #biMapa{display:block;height:auto;touch-action:manipulation}
+  #biLista table td,#biLista table th{padding:7px 10px}
+  .bi-ok{color:var(--acento)}.bi-medio{color:var(--aviso)}.bi-mal{color:#8a2c1a}
+  .midiendo{background:var(--acento);color:#fff;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:700}
   footer{color:#eceae7;text-align:center;font-size:11px;margin-top:20px;opacity:.75}
   @media(max-width:560px){
     .hist-top{flex-wrap:wrap}.hist-top h2{flex-basis:100%}
@@ -145,7 +159,7 @@
 <body>
 <div class="marco">
   <header>
-    <div class="eyebrow">Montcau · campo · v5 zonas</div>
+    <div class="eyebrow">Montcau · campo · v6 block-in</div>
     <h1>Conversor Lab → Munsell</h1>
     <p>Mide con el Nix, pulsa compartir en Nix Toolkit y elige «Conversor Munsell»: la notación aparece sola y se guarda en el historial. También puedes pegar o teclear la lectura. El CSV de una librería entra como lista de medidas; si además es una zona de block-in, un botón elige su lectura más representativa y te dice si la zona es uniforme. Funciona sin conexión. Cálculo por la tabla de renotación Munsell (ASTM D1535, método Centore 2014): valor, tono y croma con datos medidos de todo el sólido de color.</p>
   </header>
@@ -209,6 +223,42 @@
       <div class="nota" id="nota"></div>
     </section>
   </div>
+
+  <!-- MEDIR BLOCK-IN -->
+  <section class="panel historial" id="blockinPanel">
+    <div class="hist-top">
+      <h2>Medir block-in</h2>
+      <input type="file" id="hojaFile" accept=".json,application/json" hidden>
+      <select id="hojaSel" hidden aria-label="Hoja abierta"></select>
+      <button class="btn-sec mini" id="abrirHoja">Abrir hoja de trabajo</button>
+      <button class="btn-sec mini" id="quitarHoja" hidden>Quitar esta hoja</button>
+    </div>
+    <div class="nota" id="biVacio">Abre aquí la hoja de trabajo que prepara la página del PC. Verás el mapa de manchas con sus puntos: eliges un punto, mides con el Nix y compartes la lectura; se guarda en ese punto y pasa al siguiente.</div>
+    <div id="biCuerpo" hidden>
+      <div class="bi-fila"><button class="btn-primario" id="biMedir">Empezar a medir</button><span id="biEstado" role="status"></span></div>
+      <div id="biActivo"></div>
+      <div class="bi-fila">
+        <button class="btn-sec mini" id="biAnt">◀ Anterior</button>
+        <button class="btn-sec mini" id="biSig">Siguiente sin medir ▶</button>
+        <button class="btn-sec mini" id="biAsignar">Guardar aquí la lectura de arriba</button>
+        <button class="btn-sec mini" id="biBorrar">Borrar la medida de este punto</button>
+      </div>
+      <div class="bi-fila">
+        <button class="btn-sec mini" id="biV0">Block-in</button>
+        <button class="btn-sec mini" id="biV1">Colores medidos</button>
+        <button class="btn-sec mini" id="biV2">Póster</button>
+        <button class="btn-sec mini" id="biZm" aria-label="Alejar">－</button>
+        <button class="btn-sec mini" id="biZp" aria-label="Acercar">＋</button>
+      </div>
+      <div id="biScroll"><canvas id="biMapa"></canvas></div>
+      <div class="nota" style="padding-top:4px">Toca un punto del mapa para elegirlo. Relleno = ya medido. Anillo verde = punto activo.</div>
+      <div id="biLista"></div>
+      <div class="bi-fila" style="padding-bottom:16px">
+        <button class="btn-sec mini" id="biCSV">Exportar resultados (CSV)</button>
+        <button class="btn-sec mini" id="biPNG">Guardar imagen de colores medidos</button>
+      </div>
+    </div>
+  </section>
 
   <!-- ZONAS -->
   <section class="panel historial" id="zonasPanel" hidden>
@@ -663,6 +713,147 @@ document.getElementById('csvFile').onchange=e=>{
   rd.readAsText(file);
 };
 
+/* ---------- Medir block-in: hoja de trabajo preparada en el PC ---------- */
+const BI={hoja:null,med:{},L:null,sel:null,vista:0,zoom:1,midiendo:false,nombres:[]};
+function biDB(){return new Promise((ok,ko)=>{const r=indexedDB.open('munsell_blockin',1); r.onupgradeneeded=()=>r.result.createObjectStore('hojas',{keyPath:'nombre'}); r.onsuccess=()=>ok(r.result); r.onerror=()=>ko(r.error);});}
+async function biTx(modo,fn){const db=await biDB(); return new Promise((ok,ko)=>{const t=db.transaction('hojas',modo), st=t.objectStore('hojas'); const r=fn(st); t.oncomplete=()=>ok(r&&r.result); t.onerror=()=>ko(t.error);});}
+const biGuardar=()=>BI.hoja? biTx('readwrite',st=>st.put({nombre:BI.hoja.nombre,hoja:BI.hoja,med:BI.med})).catch(()=>{}) : Promise.resolve();
+function biOrden(){return BI.hoja.puntos.slice().sort((a,b)=>a.num-b.num||a.id.localeCompare(b.id));}
+function biValida(o){return o&&o.formato==='blockin-hoja'&&Array.isArray(o.manchas)&&Array.isArray(o.puntos)&&Array.isArray(o.colores)&&o.w>0&&o.h>0;}
+function biMonta(reg){
+  BI.hoja=reg.hoja; BI.med=reg.med||{}; const h=BI.hoja, L=new Int16Array(h.w*h.h); let i=0;
+  for(let j=0;j<h.manchas.length;j+=2){const v=h.manchas[j],n=h.manchas[j+1]; L.fill(v,i,i+n); i+=n;}
+  BI.L=L; BI.foto=null; BI.bordes=null; BI.base=null;
+  if(h.foto){const im=new Image(); im.onload=()=>{BI.foto=im; if(BI.vista===2) biPinta();}; im.src=h.foto;}
+  const ord=biOrden(); const pend=ord.find(p=>!BI.med[p.id]); BI.sel=(pend||ord[0]||{}).id||null;
+  try{localStorage.setItem('munsell_bi_activa',h.nombre);}catch(e){}
+  biTodo();
+}
+async function biCargaLista(){ try{BI.nombres=(await biTx('readonly',st=>st.getAllKeys()))||[];}catch(e){BI.nombres=[];} }
+async function biAbre(nombre){ try{const reg=await biTx('readonly',st=>st.get(nombre)); if(reg) biMonta(reg);}catch(e){} }
+async function biNueva(obj){
+  if(!biValida(obj)) return false;
+  await biCargaLista();
+  let med={}; if(BI.nombres.includes(obj.nombre)){ const ant=await biTx('readonly',st=>st.get(obj.nombre));
+    if(ant&&ant.med&&Object.keys(ant.med).length){ const ids=new Set(obj.puntos.map(p=>p.id)); for(const k in ant.med) if(ids.has(k)) med[k]=ant.med[k]; } }
+  await biTx('readwrite',st=>st.put({nombre:obj.nombre,hoja:obj,med})); await biCargaLista(); biMonta({hoja:obj,med});
+  const n=Object.keys(med).length; BI.msg=`Hoja «${obj.nombre}» abierta: ${obj.puntos.length} puntos`+(n?`; conservo ${n} medidas que ya tenías.`:'.'); biInfo();
+  return true;
+}
+function biRep(k){ // lectura representativa de un color: la real más cercana a la media
+  const ms=BI.hoja.puntos.filter(p=>p.k===k&&BI.med[p.id]).map(p=>({id:p.id,m:BI.med[p.id]})); if(!ms.length) return null;
+  const mu={L:0,a:0,b:0}; ms.forEach(x=>{mu.L+=x.m.L/ms.length;mu.a+=x.m.a/ms.length;mu.b+=x.m.b/ms.length;});
+  let r=ms[0],bd=Infinity; for(const x of ms){const d=dE00(x.m,mu); if(d<bd){bd=d;r=x;}}
+  const maxD=Math.max(...ms.map(x=>dE00(x.m,r.m)));
+  let nivel='ok',juicio='un solo punto'; if(ms.length>1){ if(maxD<=3){juicio='los puntos coinciden';} else if(maxD<=6){nivel='medio';juicio='los puntos difieren algo';} else {nivel='mal';juicio='los puntos no coinciden: son colores distintos';} }
+  return {rep:r,n:ms.length,maxD,nivel,juicio};
+}
+function biBase(){ // imagen de fondo según la vista
+  const h=BI.hoja, c=document.createElement('canvas'); c.width=h.w;c.height=h.h; const x=c.getContext('2d');
+  if(BI.vista===2&&BI.foto){x.drawImage(BI.foto,0,0,h.w,h.h); return c;}
+  const id=x.createImageData(h.w,h.h), d=id.data, L=BI.L, cols=h.colores.map(c=>c.rgb);
+  let medido=null; if(BI.vista===1) medido=h.colores.map((c,k)=>{const r=biRep(k); return r?r.rep.m.rgb:null;});
+  for(let i=0;i<L.length;i++){const k=L[i],o=i*4; let r,g,b;
+    if(k>=0){ if(medido){ if(medido[k]){[r,g,b]=medido[k];} else {const px=i%h.w,py=(i-px)/h.w; const v=((px+py)%10<2)?215:240; r=g=b=v;} } else {[r,g,b]=cols[k];} }
+    else if(k===-2){const px=i%h.w,py=(i-px)/h.w; const v=((px+py)%12<2)?170:205; r=g=b=v;}
+    else {r=g=b=255;}
+    d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=255;}
+  x.putImageData(id,0,0); return c;
+}
+function biBordes(){ if(BI.bordes) return BI.bordes; const h=BI.hoja,L=BI.L,c=document.createElement('canvas'); c.width=h.w;c.height=h.h; const x=c.getContext('2d'),id=x.createImageData(h.w,h.h),d=id.data;
+  for(let y=0;y<h.h-1;y++)for(let xx=0;xx<h.w-1;xx++){const i=y*h.w+xx; if(L[i]!==L[i+1]||L[i]!==L[i+h.w]){const o=i*4; d[o]=30;d[o+1]=28;d[o+2]=26;d[o+3]=255;}}
+  x.putImageData(id,0,0); BI.bordes=c; return c; }
+function biEtiquetas(ctx,pts,rExt,w,h){
+  const cajas=pts.map(p=>[p.x-rExt,p.y-rExt,p.x+rExt,p.y+rExt]), out=[];
+  pts.forEach((p,i)=>{const m=ctx.measureText(p.id), tw=m.width, th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent, g=rExt*0.3;
+    const ops=[[p.x+rExt+g,p.y-th/2],[p.x-rExt-g-tw,p.y-th/2],[p.x-tw/2,p.y-rExt-g-th],[p.x-tw/2,p.y+rExt+g]]; let el=null;
+    for(const [ox,oy] of ops){const b=[ox,oy,ox+tw,oy+th]; if(b[0]<2||b[1]<2||b[2]>w-2||b[3]>h-2) continue; if(cajas.some(c=>c!==cajas[i]&&!(b[2]<c[0]||b[0]>c[2]||b[3]<c[1]||b[1]>c[3]))) continue; el=[ox,oy,b]; break;}
+    if(!el){const [ox,oy]=ops[0]; el=[ox,oy,[ox,oy,ox+tw,oy+th]];}
+    cajas.push(el[2]); out.push([p,el[0],el[1]+m.actualBoundingBoxAscent]);});
+  return out;
+}
+function biPinta(){
+  const h=BI.hoja; if(!h) return; const c=document.getElementById('biMapa'); c.width=h.w; c.height=h.h; c.style.width=(100*BI.zoom)+'%';
+  const x=c.getContext('2d'); x.drawImage(biBase(),0,0); x.globalAlpha=BI.vista===2?0.5:0.8; x.drawImage(biBordes(),0,0); x.globalAlpha=1;
+  const k=h.pxmm, rE=3.2*k, rI=Math.max(1.2,h.abertura/2)*k;
+  for(const p of h.puntos){const m=BI.med[p.id], act=p.id===BI.sel;
+    if(act){x.strokeStyle='#fff';x.lineWidth=9;x.beginPath();x.arc(p.x,p.y,rE+5,0,6.2832);x.stroke(); x.strokeStyle='#1f8a5f';x.lineWidth=5;x.beginPath();x.arc(p.x,p.y,rE+5,0,6.2832);x.stroke();}
+    if(m){x.fillStyle=`rgb(${m.rgb[0]},${m.rgb[1]},${m.rgb[2]})`;x.beginPath();x.arc(p.x,p.y,rE,0,6.2832);x.fill();}
+    for(const [col,lw] of [['#fff',4],['#000',1.6]]){x.strokeStyle=col;x.lineWidth=lw;x.beginPath();x.arc(p.x,p.y,rE,0,6.2832);x.stroke(); if(!m){x.beginPath();x.arc(p.x,p.y,rI,0,6.2832);x.stroke();}}
+    if(m){x.strokeStyle='#000';x.lineWidth=3.4;x.lineCap='round';x.beginPath();x.moveTo(p.x-rE*0.45,p.y);x.lineTo(p.x-rE*0.1,p.y+rE*0.38);x.lineTo(p.x+rE*0.5,p.y-rE*0.38);x.stroke(); x.strokeStyle='#fff';x.lineWidth=1.4;x.stroke();}
+  }
+  x.font='bold '+Math.round(3.4*k)+'px system-ui,Roboto,sans-serif'; x.lineJoin='round';
+  for(const [p,tx,ty] of biEtiquetas(x,h.puntos,rE+6,h.w,h.h)){x.strokeStyle='#000';x.lineWidth=4.5;x.strokeText(p.id,tx,ty);x.fillStyle=p.id===BI.sel?'#b9f5d6':'#fff';x.fillText(p.id,tx,ty);}
+  ['biV0','biV1','biV2'].forEach((id,i)=>document.getElementById(id).classList.toggle('activo',BI.vista===i));
+}
+function biInfo(){
+  const h=BI.hoja, ord=biOrden(), hechos=ord.filter(p=>BI.med[p.id]).length, el=document.getElementById('biActivo');
+  const p=h.puntos.find(q=>q.id===BI.sel);
+  if(!p){el.textContent='Esta hoja no tiene puntos.';}
+  else { const col=h.colores[p.k]||{}, m=BI.med[p.id];
+    let t=`<b class="id mono">${esc(p.id)}</b> color ${p.num}${col.nombre?' · '+esc(col.nombre):''}${col.notacion?' · Color Study: <span class="mono">'+esc(col.notacion)+'</span>':''}<br>`+
+      `Posición en la pieza: <b>→ ${Math.round(p.xmm)} mm</b> desde la izquierda, <b>↓ ${Math.round(p.ymm)} mm</b> desde arriba${p.nota?' · '+esc(p.nota)+': cerca del borde de la mancha':''}<br>`;
+    t+= m? `Medido: <span class="chipm" style="background:rgb(${m.rgb.join(',')})"></span><b class="mono">${esc(m.notacion)}</b> · ficha <span class="mono">${esc(m.ficha)}</span>` : 'Sin medir todavía.';
+    el.innerHTML=t; }
+  const b=document.getElementById('biMedir'); b.textContent=BI.midiendo?'Dejar de medir':'Empezar a medir'; b.className=BI.midiendo?'btn-sec':'btn-primario';
+  const est=document.getElementById('biEstado'); est.innerHTML=(BI.midiendo?'<span class="midiendo">MIDIENDO</span> La próxima lectura que compartas se guarda en el punto activo. ':'')+(BI.msg?'<b>'+esc(BI.msg)+'</b> ':'')+`${hechos} de ${ord.length} puntos medidos.`;
+}
+function biLista(){
+  const h=BI.hoja; let t='<table><thead><tr><th>Color</th><th>Color Study</th><th>Medido</th><th>Ficha</th><th>Puntos</th><th>Juicio</th></tr></thead><tbody>';
+  h.colores.forEach((c,k)=>{ const pts=h.puntos.filter(p=>p.k===k); if(!pts.length) return; const r=biRep(k);
+    t+=`<tr><td><span class="mini-chip" style="background:rgb(${c.rgb.join(',')})"></span><b>${c.num}</b> ${esc(c.nombre||'')}</td><td class="mono">${esc(c.notacion||'—')}</td>`+
+       (r? `<td class="mono"><span class="mini-chip" style="background:rgb(${r.rep.m.rgb.join(',')})"></span>${esc(r.rep.m.notacion)}</td><td class="mono">${esc(r.rep.m.ficha)}</td><td>${r.n} de ${pts.length}</td><td class="bi-${r.nivel}">${r.juicio}${r.n>1?' ('+fmt(r.maxD,1)+')':''}</td>`
+          : `<td>—</td><td>—</td><td>0 de ${pts.length}</td><td>—</td>`)+'</tr>'; });
+  document.getElementById('biLista').innerHTML=t+'</tbody></table>';
+}
+function biSelector(){
+  const s=document.getElementById('hojaSel'); s.hidden=BI.nombres.length<2; s.innerHTML=BI.nombres.map(n=>`<option${BI.hoja&&n===BI.hoja.nombre?' selected':''}>${esc(n)}</option>`).join('');
+  document.getElementById('quitarHoja').hidden=!BI.hoja; document.getElementById('biVacio').hidden=!!BI.hoja; document.getElementById('biCuerpo').hidden=!BI.hoja;
+}
+function biTodo(){biSelector(); if(BI.hoja){biPinta();biInfo();biLista();}}
+function biSiguiente(desde,soloPend){const ord=biOrden(); if(!ord.length) return null; const i=Math.max(0,ord.findIndex(p=>p.id===desde));
+  for(let n=1;n<=ord.length;n++){const p=ord[(i+n)%ord.length]; if(!soloPend||!BI.med[p.id]) return p.id;} return null;}
+function biAsigna(c){ // guarda la lectura c (resultado de convertCore) en el punto activo
+  const h=BI.hoja, p=h&&h.puntos.find(q=>q.id===BI.sel); if(!p||!c) return null;
+  BI.med[p.id]={L:c.L,a:c.a,b:c.b,ilum:c.ilum,notacion:c.notacion,ficha:c.ficha,rgb:c.rgb,t:Date.now()};
+  const sig=biSiguiente(p.id,true); let msg=`Punto ${p.id} medido: ${c.notacion}.`;
+  if(sig){BI.sel=sig; msg+=` Siguiente: ${sig}.`;} else {BI.midiendo=false; try{localStorage.removeItem('munsell_bi_midiendo');}catch(e){} msg+=' Era el último punto de la hoja: ya están todos medidos.';}
+  BI.msg=msg; biGuardar(); biTodo(); return {id:p.id,msg};
+}
+function biModo(on){BI.midiendo=on; BI.msg=''; try{ on?localStorage.setItem('munsell_bi_midiendo','1'):localStorage.removeItem('munsell_bi_midiendo'); }catch(e){} if(BI.hoja) biInfo();}
+document.getElementById('abrirHoja').onclick=()=>document.getElementById('hojaFile').click();
+document.getElementById('hojaFile').onchange=e=>{const f=e.target.files[0]; if(!f) return; const rd=new FileReader();
+  rd.onload=async()=>{ let o=null; try{o=JSON.parse(rd.result);}catch(err){} if(!(await biNueva(o))) alert('Ese archivo no es una hoja de trabajo de la página «Preparar hoja».'); e.target.value=''; };
+  rd.readAsText(f);};
+document.getElementById('hojaSel').onchange=e=>biAbre(e.target.value);
+document.getElementById('quitarHoja').onclick=async()=>{ if(!BI.hoja) return; const n=Object.keys(BI.med).length;
+  if(!confirm(`¿Quitar la hoja «${BI.hoja.nombre}» de la tableta?`+(n?` Se perderán sus ${n} medidas (expórtalas antes si las quieres).`:''))) return;
+  await biTx('readwrite',st=>st.delete(BI.hoja.nombre)); BI.hoja=null; BI.med={}; biModo(false); await biCargaLista(); if(BI.nombres.length) await biAbre(BI.nombres[0]); else biTodo(); };
+document.getElementById('biMedir').onclick=()=>biModo(!BI.midiendo);
+document.getElementById('biAnt').onclick=()=>{const ord=biOrden(); const i=ord.findIndex(p=>p.id===BI.sel); BI.sel=ord[(i-1+ord.length)%ord.length].id; biPinta();biInfo();};
+document.getElementById('biSig').onclick=()=>{const s=biSiguiente(BI.sel,true)||biSiguiente(BI.sel,false); if(s){BI.sel=s; biPinta();biInfo();}};
+document.getElementById('biAsignar').onclick=()=>{ const c=convertir(); const est=document.getElementById('biEstado'); if(!c){est.textContent='Arriba no hay ninguna lectura: introduce L*, a* y b* o comparte una desde Nix Toolkit.';return;} pintar(c); ultimo=c; const r=biAsigna(c); if(r){guardarEnHist(c,`${BI.hoja.nombre} · ${r.id}`); persist(); renderHist();} };
+document.getElementById('biBorrar').onclick=()=>{ if(BI.sel&&BI.med[BI.sel]){delete BI.med[BI.sel]; biGuardar(); biTodo();} };
+[0,1,2].forEach(i=>document.getElementById('biV'+i).onclick=()=>{ if(i===2&&!BI.foto){document.getElementById('biEstado').textContent='Esta hoja se preparó sin escaneo del póster.';return;} BI.vista=i; biPinta(); });
+document.getElementById('biZp').onclick=()=>{BI.zoom=Math.min(4,BI.zoom*1.5); document.getElementById('biMapa').style.width=(100*BI.zoom)+'%';};
+document.getElementById('biZm').onclick=()=>{BI.zoom=Math.max(1,BI.zoom/1.5); document.getElementById('biMapa').style.width=(100*BI.zoom)+'%';};
+document.getElementById('biMapa').addEventListener('click',e=>{ const h=BI.hoja; if(!h) return; const c=e.currentTarget,r=c.getBoundingClientRect(); const gx=(e.clientX-r.left)/r.width*h.w, gy=(e.clientY-r.top)/r.height*h.h;
+  let best=null,bd=7*h.pxmm; for(const p of h.puntos){const d=Math.hypot(p.x-gx,p.y-gy); if(d<bd){bd=d;best=p;}} if(best){BI.sel=best.id; biPinta();biInfo();} });
+function biBaja(blob,nombre){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nombre;document.body.appendChild(a);a.click();a.remove();}
+const biLimpio=t=>t.replace(/[^\p{L}\p{N} ._-]+/gu,'').trim().replace(/\s+/g,'_')||'hoja';
+document.getElementById('biCSV').onclick=()=>{ const h=BI.hoja; if(!h) return; const q=v=>{const t=String(v);return /[",\n;]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;};
+  const f=[['COLORES'],['color','nombre','color_study','munsell_medido','ficha','L','a','b','punto_elegido','puntos_medidos','puntos_totales','diferencia_maxima','juicio']];
+  h.colores.forEach((c,k)=>{const pts=h.puntos.filter(p=>p.k===k); if(!pts.length) return; const r=biRep(k);
+    f.push(r?[c.num,c.nombre,c.notacion,r.rep.m.notacion,r.rep.m.ficha,r.rep.m.L,r.rep.m.a,r.rep.m.b,r.rep.id,r.n,pts.length,fmt(r.maxD,1),r.juicio]:[c.num,c.nombre,c.notacion,'','','','','','',0,pts.length,'','sin medir']);});
+  f.push([],['PUNTOS'],['punto','color','x_mm','y_mm','munsell_medido','ficha','L','a','b','iluminante']);
+  biOrden().forEach(p=>{const m=BI.med[p.id]; f.push(m?[p.id,p.num,p.xmm,p.ymm,m.notacion,m.ficha,m.L,m.a,m.b,m.ilum]:[p.id,p.num,p.xmm,p.ymm,'','','','','','']);});
+  biBaja(new Blob([f.map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv;charset=utf-8'}),'Blockin_'+biLimpio(h.nombre)+'_resultados.csv'); };
+document.getElementById('biPNG').onclick=()=>{ const h=BI.hoja; if(!h) return; const v=BI.vista; BI.vista=1; const c=document.createElement('canvas'); c.width=h.w;c.height=h.h; const x=c.getContext('2d'); x.drawImage(biBase(),0,0); x.globalAlpha=0.6; x.drawImage(biBordes(),0,0); BI.vista=v;
+  c.toBlob(b=>biBaja(b,'Blockin_'+biLimpio(h.nombre)+'_colores_medidos.png'),'image/png'); };
+(async()=>{ await biCargaLista(); let act=null; try{act=localStorage.getItem('munsell_bi_activa'); BI.midiendo=localStorage.getItem('munsell_bi_midiendo')==='1';}catch(e){}
+  if(BI.nombres.length) await biAbre(BI.nombres.includes(act)?act:BI.nombres[0]); else biTodo(); BI.listo=true; })();
+function biEspera(){return new Promise(ok=>{const t=()=>BI.listo?ok():setTimeout(t,30); t();});}
+
 /* ---------- Recibir lo compartido desde Nix Toolkit (menú Compartir de Android) ---------- */
 async function recogerCompartido(){
   let p=null;
@@ -673,7 +864,8 @@ async function recogerCompartido(){
   }catch(e){ return; }
   const msg=document.getElementById('pegadoMsg');
   if(p.csv&&p.csv.length){
-    let n=0; for(const f of p.csv) n+=procesarCSV(f.text,f.name);
+    let n=0, hojas=0; for(const f of p.csv){ let o=null; if(/^\s*\{/.test(f.text)){ try{o=JSON.parse(f.text);}catch(e){} } if(o&&biValida(o)){ await biEspera(); if(await biNueva(o)){hojas++; msg.textContent=`Hoja de trabajo «${o.nombre}» abierta.`; msg.className='pegadoMsg ok';} continue; } n+=procesarCSV(f.text,f.name); }
+    if(hojas) return;
     if(n){ /* procesarCSV ya dejo su mensaje */ }
     else { msg.textContent='Recibí un archivo, pero no encontré medidas dentro.'; msg.className='pegadoMsg err'; }
     return;
@@ -690,6 +882,9 @@ async function recogerCompartido(){
   const etqEl=document.getElementById('etiqueta');
   const d=new Date(), dos=n=>String(n).padStart(2,'0');
   const etq=etqEl.value.trim()||`Nix ${d.getFullYear()}-${dos(d.getMonth()+1)}-${dos(d.getDate())} ${dos(d.getHours())}:${dos(d.getMinutes())}`;
+  await biEspera();
+  if(BI.midiendo&&BI.hoja&&BI.sel){ const r=biAsigna(ultimo);
+    if(r){ guardarEnHist(ultimo,`${BI.hoja.nombre} · ${r.id}`); persist(); renderHist(); msg.textContent=r.msg; msg.className='pegadoMsg ok'; document.getElementById('biActivo').scrollIntoView({block:'center'}); return; } }
   guardarEnHist(ultimo,etq); persist(); renderHist(); etqEl.value='';
   msg.textContent=`Recibido de Nix Toolkit y guardado: L* ${lab.L}  a* ${lab.a}  b* ${lab.b}`; msg.className='pegadoMsg ok';
 }
