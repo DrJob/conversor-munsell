@@ -25,6 +25,7 @@
     --r:10px;
   }
   *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
   html{-webkit-text-size-adjust:100%}
   body{
     background:var(--cabina);
@@ -115,6 +116,24 @@
   td .del{color:var(--tinta-tenue);cursor:pointer;font-size:16px;line-height:1}
   .vacio{padding:16px 18px;color:var(--tinta-tenue);font-size:13px}
 
+  /* zonas */
+  .zona{border-top:1px solid var(--linea);padding:14px 18px}
+  .zona-cab{display:flex;align-items:center;gap:14px}
+  .zona-chip{width:54px;height:54px;border-radius:7px;border:2px solid var(--chip-borde);flex:none}
+  .zona-txt{flex:1;min-width:0}
+  .zona-nombre{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--tinta-suave)}
+  .zona-not{font-size:22px;font-weight:600;line-height:1.15}
+  .zona-ficha{font-size:13px;color:var(--acento);font-weight:600}
+  .zona-del{color:var(--tinta-tenue);cursor:pointer;font-size:18px;padding:6px}
+  .zona-ver{margin-top:10px;font-size:13px;padding:8px 10px;border-radius:8px}
+  .ver-ok{background:var(--acento-suave);color:var(--acento)}
+  .ver-medio{background:#f3ead9;color:var(--aviso)}
+  .ver-mal{background:#f4dcd6;color:#8a2c1a}
+  .zona-datos{margin-top:6px;font-size:12px;color:var(--tinta-suave)}
+  .zona details{margin-top:8px}
+  .zona summary{font-size:12.5px;color:var(--tinta-suave);cursor:pointer;padding:4px 0}
+  .zona table th,.zona table td{padding:6px 8px}
+  .mini-chip{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--chip-borde);vertical-align:-2px;margin-right:6px}
   footer{color:#eceae7;text-align:center;font-size:11px;margin-top:20px;opacity:.75}
   @media(max-width:560px){
     .hist-top{flex-wrap:wrap}.hist-top h2{flex-basis:100%}
@@ -126,9 +145,9 @@
 <body>
 <div class="marco">
   <header>
-    <div class="eyebrow">Montcau · campo · v4 tableta</div>
+    <div class="eyebrow">Montcau · campo · v5 zonas</div>
     <h1>Conversor Lab → Munsell</h1>
-    <p>Mide con el Nix, pulsa compartir en Nix Toolkit y elige «Conversor Munsell»: la notación aparece sola y se guarda en el historial. También puedes pegar o teclear la lectura. Funciona sin conexión. Cálculo por la tabla de renotación Munsell (ASTM D1535, método Centore 2014): valor, tono y croma con datos medidos de todo el sólido de color.</p>
+    <p>Mide con el Nix, pulsa compartir en Nix Toolkit y elige «Conversor Munsell»: la notación aparece sola y se guarda en el historial. También puedes pegar o teclear la lectura. El CSV de una librería entra como lista de medidas; si además es una zona de block-in, un botón elige su lectura más representativa y te dice si la zona es uniforme. Funciona sin conexión. Cálculo por la tabla de renotación Munsell (ASTM D1535, método Centore 2014): valor, tono y croma con datos medidos de todo el sólido de color.</p>
   </header>
 
   <div class="rejilla">
@@ -140,6 +159,9 @@
         <div class="pegar-fila">
           <button class="btn-sec" id="rellenar">Rellenar L*a*b* desde el texto</button>
           <span id="pegadoMsg" class="pegadoMsg"></span>
+        </div>
+        <div class="pegar-fila" id="zonaFila" hidden>
+          <button class="btn-sec" id="hacerZona"></button>
         </div>
       </div>
       <div class="campos">
@@ -187,6 +209,17 @@
       <div class="nota" id="nota"></div>
     </section>
   </div>
+
+  <!-- ZONAS -->
+  <section class="panel historial" id="zonasPanel" hidden>
+    <div class="hist-top">
+      <h2>Zonas medidas</h2>
+      <button class="btn-sec mini" id="exportarZonas">Exportar zonas</button>
+      <button class="btn-sec mini" id="limpiarZonas">Vaciar</button>
+    </div>
+    <div class="nota" style="padding-bottom:10px">Aquí aparecen las librerías que has marcado como zona de block-in. El color propuesto es siempre una lectura real: la más cercana al centro del grupo, nunca una media.</div>
+    <div id="zonasWrap"></div>
+  </section>
 
   <!-- HISTORIAL -->
   <section class="panel historial">
@@ -369,7 +402,7 @@ function convertCore(L,a,b,ilum,ajustar){
   let fichaTxt;
   if(esNeutro) fichaTxt=`N ${fmt(Math.round(V*2)/2,1)}`;
   else { const f=nearestChip(h,V,chroma); fichaTxt=`${hueText(f.h,1).replace(/\.0(?=[A-Z])/,'')} ${f.V%1?fmt(f.V,1):f.V}/${f.C}`; }
-  return {L,a,b,ilum,V,hueTxt,chroma,esNeutro,notacion,ficha:fichaTxt,extrap:r.extrap,ok:r.ok,ajustado:!!ajustar,rgb:labToSRGB(L,a,b,wp)};
+  return {L,a,b,ilum,V,hNum:h,hueTxt,chroma,esNeutro,notacion,ficha:fichaTxt,extrap:r.extrap,ok:r.ok,ajustado:!!ajustar,rgb:labToSRGB(L,a,b,wp)};
 }
 function convertir(){
   const L=parseFloat(document.getElementById('L').value);
@@ -508,7 +541,103 @@ function importNixCSV(text){
   return rows;
 }
 document.getElementById('importarNix').onclick=()=>document.getElementById('csvFile').click();
-function procesarCSV(texto){
+/* ---------- Zonas: lectura representativa de un grupo ---------- */
+function dE00(p,q){ // diferencia de color CIEDE2000 entre dos Lab
+  const rad=Math.PI/180, L1=p.L,a1=p.a,b1=p.b,L2=q.L,a2=q.a,b2=q.b;
+  const C1=Math.hypot(a1,b1), C2=Math.hypot(a2,b2), Cm=(C1+C2)/2;
+  const G=0.5*(1-Math.sqrt(Cm**7/(Cm**7+25**7)));
+  const ap1=(1+G)*a1, ap2=(1+G)*a2, Cp1=Math.hypot(ap1,b1), Cp2=Math.hypot(ap2,b2);
+  const hp=(x,y)=>{ if(x===0&&y===0) return 0; let h=Math.atan2(y,x)/rad; return h<0?h+360:h; };
+  const h1=hp(ap1,b1), h2=hp(ap2,b2);
+  const dL=L2-L1, dC=Cp2-Cp1;
+  let dh=0; if(Cp1*Cp2!==0){ dh=h2-h1; if(dh>180) dh-=360; else if(dh<-180) dh+=360; }
+  const dH=2*Math.sqrt(Cp1*Cp2)*Math.sin(dh/2*rad);
+  const Lm=(L1+L2)/2, Cpm=(Cp1+Cp2)/2;
+  let hm=h1+h2; if(Cp1*Cp2!==0){ if(Math.abs(h1-h2)<=180) hm=(h1+h2)/2; else hm=(h1+h2<360)?(h1+h2+360)/2:(h1+h2-360)/2; }
+  const T=1-0.17*Math.cos((hm-30)*rad)+0.24*Math.cos(2*hm*rad)+0.32*Math.cos((3*hm+6)*rad)-0.20*Math.cos((4*hm-63)*rad);
+  const dTh=30*Math.exp(-(((hm-275)/25)**2));
+  const Rc=2*Math.sqrt(Cpm**7/(Cpm**7+25**7));
+  const Sl=1+0.015*(Lm-50)**2/Math.sqrt(20+(Lm-50)**2), Sc=1+0.045*Cpm, Sh=1+0.015*Cpm*T;
+  const Rt=-Math.sin(2*dTh*rad)*Rc;
+  return Math.sqrt((dL/Sl)**2+(dC/Sc)**2+(dH/Sh)**2+Rt*(dC/Sc)*(dH/Sh));
+}
+const esc=t=>String(t).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+let zonas=[];
+try{const z=localStorage.getItem('munsell_zonas_v1'); if(z) zonas=JSON.parse(z);}catch(e){}
+function persistZonas(){try{localStorage.setItem('munsell_zonas_v1',JSON.stringify(zonas));}catch(e){}}
+function analizarZona(nombre,items){ // items: [{c, etq}] ; devuelve el indice de la lectura representativa
+  const n=items.length;
+  const m={L:0,a:0,b:0}; items.forEach(it=>{m.L+=it.c.L/n;m.a+=it.c.a/n;m.b+=it.c.b/n;});
+  let ir=0,best=Infinity; items.forEach((it,i)=>{const d=dE00(it.c,m); if(d<best){best=d;ir=i;}});
+  const R=items[ir].c;
+  const lect=items.map((it,i)=>({etq:it.etq,notacion:it.c.notacion,L:it.c.L,a:it.c.a,b:it.c.b,rgb:it.c.rgb,d:dE00(it.c,R),rep:i===ir}));
+  const maxD=Math.max(...lect.map(l=>l.d));
+  const Vs=items.map(it=>it.c.V), Cs=items.map(it=>it.c.esNeutro?0:it.c.chroma);
+  const rangoV=Math.max(...Vs)-Math.min(...Vs);
+  const hs=items.filter(it=>!it.c.esNeutro&&it.c.chroma>=1&&isFinite(it.c.hNum)).map(it=>it.c.hNum);
+  let pasoTono=0; for(let i=0;i<hs.length;i++) for(let j=i+1;j<hs.length;j++){ let d=Math.abs(hs[i]-hs[j]); if(d>50) d=100-d; if(d>pasoTono) pasoTono=d; }
+  let nivel,veredicto;
+  if(n<3){ nivel='medio'; veredicto='Pocas lecturas para juzgar la zona: con cinco o más el resultado es más fiable.'; }
+  else if(maxD<=3&&rangoV<=0.5){ nivel='ok'; veredicto='Zona uniforme: puedes tratarla como una sola mancha.'; }
+  else if(maxD<=6&&rangoV<=1){ nivel='medio'; veredicto='Zona algo variada: sirve como una mancha, pero revisa las lecturas más alejadas por si alguna tocó un borde o un acento.'; }
+  else { nivel='mal'; veredicto='Zona desigual: probablemente son dos manchas o un degradado. Conviene medir sus extremos por separado.'; }
+  lect.sort((x,y)=>x.d-y.d);
+  zonas.unshift({nombre,n,notacion:R.notacion,ficha:R.ficha,L:R.L,a:R.a,b:R.b,rgb:R.rgb,etqRep:items[ir].etq,
+    maxD,rangoV,vMin:Math.min(...Vs),vMax:Math.max(...Vs),cMin:Math.min(...Cs),cMax:Math.max(...Cs),pasoTono,nivel,veredicto,lecturas:lect});
+  persistZonas(); renderZonas();
+  return ir;
+}
+function renderZonas(){
+  const panel=document.getElementById('zonasPanel'), wrap=document.getElementById('zonasWrap');
+  panel.hidden=!zonas.length; if(!zonas.length){wrap.innerHTML='';return;}
+  const chip=r=>`rgb(${r[0]},${r[1]},${r[2]})`;
+  wrap.innerHTML=zonas.map((z,i)=>{
+    const filas=z.lecturas.map(l=>`<tr><td><span class="mini-chip" style="background:${chip(l.rgb)}"></span>${esc(l.etq||'—')}${l.rep?' ★':''}</td><td class="mono">${esc(l.notacion)}</td><td class="mono">${l.rep?'—':fmt(l.d,1)}</td></tr>`).join('');
+    return `<div class="zona"><div class="zona-cab"><div class="zona-chip" style="background:${chip(z.rgb)}"></div>`+
+      `<div class="zona-txt"><div class="zona-nombre">${esc(z.nombre)}</div><div class="zona-not mono">${esc(z.notacion)}</div><div class="zona-ficha mono">Ficha más cercana: ${esc(z.ficha)}</div></div>`+
+      `<span class="zona-del" data-i="${i}" title="Quitar zona">✕</span></div>`+
+      `<div class="zona-ver ver-${z.nivel}">${esc(z.veredicto)}</div>`+
+      `<div class="zona-datos">${z.n} lecturas · diferencia máxima con la elegida: ${fmt(z.maxD,1)} · valor de ${fmt(z.vMin,1)} a ${fmt(z.vMax,1)} · croma de ${fmt(z.cMin,1)} a ${fmt(z.cMax,1)}${z.pasoTono>0?` · el tono se mueve ${fmt(z.pasoTono,1)} pasos`:''}</div>`+
+      `<details${i===0?' open':''}><summary>Ver las ${z.n} lecturas (★ = la elegida; la cifra es cuánto se aparta cada una)</summary>`+
+      `<table><thead><tr><th>Lectura</th><th>Munsell</th><th>Diferencia</th></tr></thead><tbody>${filas}</tbody></table></details></div>`;
+  }).join('');
+  wrap.querySelectorAll('.zona-del').forEach(x=>x.onclick=()=>{zonas.splice(+x.dataset.i,1);persistZonas();renderZonas();});
+}
+renderZonas();
+document.getElementById('limpiarZonas').onclick=()=>{if(confirm('¿Vaciar todas las zonas? El historial de medidas no se toca.')){zonas=[];persistZonas();renderZonas();}};
+document.getElementById('exportarZonas').onclick=()=>{
+  if(!zonas.length) return;
+  const cab=['zona','lecturas','munsell','ficha','L','a','b','diferencia_maxima','valor_min','valor_max','juicio'];
+  const filas=zonas.map(z=>[z.nombre,z.n,z.notacion,z.ficha,z.L,z.a,z.b,fmt(z.maxD,1),fmt(z.vMin,1),fmt(z.vMax,1),z.veredicto]
+     .map(c=>{const t=String(c);return /[",\n;]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;}).join(','));
+  const blob=new Blob([cab.join(',')+'\n'+filas.join('\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='zonas_munsell.csv';document.body.appendChild(a);a.click();a.remove();
+};
+/* Ultima libreria recibida: se guarda para poder tratarla como zona con el boton */
+let ultimaLib=null;
+try{const u=localStorage.getItem('munsell_ultima_lib_v1'); if(u) ultimaLib=JSON.parse(u);}catch(e){}
+function persistLib(){try{ if(ultimaLib) localStorage.setItem('munsell_ultima_lib_v1',JSON.stringify(ultimaLib)); else localStorage.removeItem('munsell_ultima_lib_v1'); }catch(e){}}
+function renderBotonZona(){
+  const fila=document.getElementById('zonaFila'), btn=document.getElementById('hacerZona');
+  const ok=ultimaLib&&ultimaLib.rows&&ultimaLib.rows.length>=2;
+  fila.hidden=!ok; if(ok) btn.textContent=`Tratar «${ultimaLib.nombre}» como zona de block-in (${ultimaLib.rows.length} lecturas)`;
+}
+renderBotonZona();
+document.getElementById('hacerZona').onclick=()=>{
+  if(!ultimaLib) return;
+  const aj=document.getElementById('ajuste').checked;
+  const items=[]; ultimaLib.rows.forEach((r,i)=>{ const c=convertCore(r.L,r.a,r.b,r.ill,aj); if(c) items.push({c,etq:r.name||('lectura '+(i+1))}); });
+  if(items.length<2) return;
+  const nombre=ultimaLib.nombre, ir=analizarZona(nombre,items), R=items[ir].c;
+  ultimo=R; pintar(R);
+  document.getElementById('L').value=fmt(R.L,2); document.getElementById('A').value=fmt(R.a,2);
+  document.getElementById('B').value=fmt(R.b,2); document.getElementById('ilum').value=R.ilum;
+  const msg=document.getElementById('pegadoMsg');
+  msg.textContent=`Zona «${nombre}»: arriba se muestra su lectura más representativa. El detalle está en «Zonas medidas».`; msg.className='pegadoMsg ok';
+  ultimaLib=null; persistLib(); renderBotonZona();
+  document.getElementById('zonasPanel').scrollIntoView({behavior:'smooth',block:'start'});
+};
+function procesarCSV(texto,nombreArchivo){
   let rows; try{ rows=importNixCSV(texto); }catch(err){ rows=null; }
   if(!rows||!rows.length) return 0;
   let n=0, last=null; const aj=document.getElementById('ajuste').checked;
@@ -517,7 +646,10 @@ function procesarCSV(texto){
   if(last){ ultimo=last; pintar(last);
     document.getElementById('L').value=fmt(last.L,2); document.getElementById('A').value=fmt(last.a,2);
     document.getElementById('B').value=fmt(last.b,2); document.getElementById('ilum').value=last.ilum; }
-  document.getElementById('pegadoMsg').textContent=`Importadas ${n} medidas del CSV del Nix.`;
+  const d=new Date(), dos=x=>String(x).padStart(2,'0');
+  const nombre=(nombreArchivo||'').replace(/\.csv$/i,'').trim()||`Librería ${dos(d.getDate())}-${dos(d.getMonth()+1)} ${dos(d.getHours())}:${dos(d.getMinutes())}`;
+  ultimaLib= n>=2 ? {nombre,rows} : null; persistLib(); renderBotonZona();
+  document.getElementById('pegadoMsg').textContent= n>=2 ? `Importadas ${n} medidas de «${nombre}», guardadas en el historial.` : 'Importada 1 medida del CSV del Nix.';
   document.getElementById('pegadoMsg').className='pegadoMsg ok';
   return n;
 }
@@ -525,7 +657,7 @@ document.getElementById('csvFile').onchange=e=>{
   const file=e.target.files[0]; if(!file) return;
   const rd=new FileReader();
   rd.onload=()=>{
-    if(!procesarCSV(rd.result)) alert('No pude leer medidas de ese CSV. ¿Es el export de Nix Toolkit?');
+    if(!procesarCSV(rd.result,file.name)) alert('No pude leer medidas de ese CSV. ¿Es el export de Nix Toolkit?');
     e.target.value='';
   };
   rd.readAsText(file);
@@ -541,8 +673,8 @@ async function recogerCompartido(){
   }catch(e){ return; }
   const msg=document.getElementById('pegadoMsg');
   if(p.csv&&p.csv.length){
-    let n=0; for(const f of p.csv) n+=procesarCSV(f.text);
-    if(n){ msg.textContent=`Recibido de Nix Toolkit: ${n} medidas del CSV, guardadas en el historial.`; msg.className='pegadoMsg ok'; }
+    let n=0; for(const f of p.csv) n+=procesarCSV(f.text,f.name);
+    if(n){ /* procesarCSV ya dejo su mensaje */ }
     else { msg.textContent='Recibí un archivo, pero no encontré medidas dentro.'; msg.className='pegadoMsg err'; }
     return;
   }
