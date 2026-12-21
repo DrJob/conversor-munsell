@@ -56,7 +56,7 @@
 <body>
 <div class="marco">
   <header>
-    <div class="eyebrow">Montcau · PC · preparar hoja v1</div>
+    <div class="eyebrow">Montcau · PC · preparar hoja v2</div>
     <h1>Preparar hoja de medida para el block-in</h1>
     <p>Carga un block-in de Color Study y esta página propone en qué puntos del póster medir con el Nix el color real de cada mancha. Las formas de las manchas no cambian. Al terminar descargas la guía para imprimir a tamaño real y la hoja de trabajo para la tableta.</p>
   </header>
@@ -70,7 +70,7 @@
         <select id="scanTipo" aria-label="Qué contiene el escaneo"><option value="pieza">El archivo es la pieza suelta</option><option value="poster">El archivo es el póster entero (3 × 3 piezas)</option></select>
         <select id="scanPieza" aria-label="Pieza del póster" hidden><option>A1</option><option>A2</option><option>A3</option><option>B1</option><option>B2</option><option>B3</option><option>C1</option><option>C2</option><option>C3</option></select></div></div>
     <div class="campo"><label for="nombre">Nombre de la hoja</label><input type="text" id="nombre" value="A1" style="width:200px"></div>
-    <div class="campo"><label for="ancho">Tamaño real de la pieza de papel<small>En centímetros: ancho y alto.</small></label><div class="fila"><input type="number" id="ancho" value="25" step="0.1" min="1" aria-label="Ancho en centímetros"> × <input type="number" id="alto" value="16.7" step="0.1" min="1" aria-label="Alto en centímetros"> cm</div></div>
+    <div class="campo"><label for="ancho">Tamaño real de la pieza de papel<small>En centímetros: ancho y alto.</small></label><div class="fila"><input type="number" id="ancho" value="25" step="0.1" min="1" aria-label="Ancho en centímetros"> × <input type="number" id="alto" value="16.5" step="0.1" min="1" aria-label="Alto en centímetros"> cm</div></div>
     <div class="campo"><label for="abertura">Abertura del Nix</label><select id="abertura" style="width:200px"><option value="2">2 mm</option><option value="5">5 mm</option></select></div>
     <div class="fila" style="margin-top:12px"><button class="btn-primario" id="calcular">Calcular puntos</button></div>
     <div id="estado" role="status"></div>
@@ -88,7 +88,7 @@
     <div class="mapa-wrap">
       <div>
         <canvas id="mapa"></canvas>
-        <div class="ayuda"><b>Haz clic en una mancha</b> para añadir un punto: se coloca en el mejor sitio cercano. <b>Haz clic en un punto</b> para quitarlo. La zona rayada no pertenece a los colores de la lista.</div>
+        <div class="ayuda"><b>Haz clic en una mancha</b> para añadir un punto: se coloca en el mejor sitio cercano. <b>Haz clic en un punto</b> para quitarlo. <b>En la zona rayada</b> (colores que no están en la lista) el punto se coloca justo donde haces clic y recibe un número nuevo, a continuación de los de la lista.</div>
         <div id="msgClic" class="ayuda" role="status" style="font-weight:600"></div>
       </div>
       <div><div id="lista"></div></div>
@@ -380,6 +380,7 @@ function margenes(){const r=E.abertura/2; return {ideal:r+2, justo:r+1, minimo:r
 function dentroPapel(x,y){const m=MARGEN_PAPEL*PXMM; return x>=m&&y>=m&&x<=E.gw-m&&y<=E.gh-m;}
 function letra(k){const usadas=new Set(E.pts.filter(p=>p.k===k).map(p=>p.id.replace(/^\d+/,''))); for(let i=0;i<26;i++){const l=String.fromCharCode(97+i); if(!usadas.has(l)) return l;} let n=26; while(usadas.has('z'+n)) n++; return 'z'+n;}
 function nuevoPunto(k,x,y,nota){const p={k,num:E.anclas[k].num,x,y,xmm:x/PXMM,ymm:y/PXMM,margen:E.dist[y*E.gw+x]/PXMM,nota:nota||''}; p.id=p.num+letra(k); E.pts.push(p); return p;}
+function podaExtras(){ while(E.anclas.length&&E.anclas[E.anclas.length-1].extra&&!E.pts.some(p=>p.k===E.anclas.length-1)){E.anclas.pop();E.area.pop();} }
 function proponer(){
   E.pts=[]; const {gw,gh,L,dist,punt}=E, M=margenes();
   for(let k=0;k<E.anclas.length;k++){
@@ -398,10 +399,17 @@ function clicMapa(gx,gy){
   const {gw,gh,L,dist,punt}=E, M=margenes(), msg=$('msgClic');
   // ¿sobre un punto existente? -> quitar
   let cerca=-1,dm=3.6*PXMM; E.pts.forEach((p,i)=>{const d=Math.hypot(p.x-gx,p.y-gy); if(d<dm){dm=d;cerca=i;}});
-  if(cerca>=0){const p=E.pts.splice(cerca,1)[0]; msg.textContent='Quitado el punto '+p.id+'.'; pintaTodo(); return;}
+  if(cerca>=0){const p=E.pts.splice(cerca,1)[0]; podaExtras(); msg.textContent='Quitado el punto '+p.id+'.'; pintaTodo(); return;}
   const k=L[gy*gw+gx];
   if(k===-1){msg.textContent='Ahí no hay block-in.';return;}
-  if(k===-2){msg.textContent='Esa zona no pertenece a los colores de la lista.';return;}
+  if(k===-2){ // zona fuera de la lista: punto libre, justo donde se hace clic, como color aparte
+    if(!dentroPapel(gx,gy)){msg.textContent='Ahí el Nix quedaría demasiado cerca del borde del papel.';return;}
+    if(E.pts.some(p=>Math.hypot(p.x-gx,p.y-gy)<7*PXMM)){msg.textContent='Ya hay un punto muy cerca de ahí.';return;}
+    let rgb=[200,200,200]; if(E.foto){const o=(gy*gw+gx)*4; rgb=[E.foto.data[o],E.foto.data[o+1],E.foto.data[o+2]];}
+    let ke=E.anclas.findIndex((a,i)=>a.extra&&!E.pts.some(p=>p.k===i));
+    if(ke<0){const num=Math.max(...E.anclas.map(a=>a.num))+1; E.anclas.push({num,nombre:'Fuera de la lista',notacion:'',rgb,lab:rgbToLab(...rgb),extra:true}); E.area.push(0); ke=E.anclas.length-1;}
+    else E.anclas[ke].rgb=rgb;
+    const p=nuevoPunto(ke,gx,gy,''); msg.textContent='Añadido el punto '+p.id+' en la zona rayada: es un color nuevo, fuera de la lista.'; pintaTodo(); return;}
   const R=10*PXMM; let best=-1,bs=1e9,nota='';
   for(const [lim,nt] of [[M.ideal,''],[M.justo,'justo'],[M.minimo,'muy justo']]){
     for(let y=Math.max(0,gy-R);y<=Math.min(gh-1,gy+R);y++)for(let x=Math.max(0,gx-R);x<=Math.min(gw-1,gx+R);x++){const i=y*gw+x;
@@ -415,7 +423,7 @@ function clicMapa(gx,gy){
   const p=nuevoPunto(k,x,y,nota); msg.textContent='Añadido el punto '+p.id+(nota?' ('+nota+': queda cerca del borde de la mancha)':'')+'.'; pintaTodo();
 }
 $('mapa').addEventListener('click',e=>{const c=$('mapa'),r=c.getBoundingClientRect(); const gx=Math.floor((e.clientX-r.left)/r.width*E.gw), gy=Math.floor((e.clientY-r.top)/r.height*E.gh); if(gx>=0&&gy>=0&&gx<E.gw&&gy<E.gh) clicMapa(gx,gy);});
-$('reponer').onclick=()=>{E.pts=E.pts0.map(p=>({...p})); $('msgClic').textContent='He vuelto a los puntos propuestos.'; pintaTodo();};
+$('reponer').onclick=()=>{E.pts=E.pts0.map(p=>({...p})); podaExtras(); $('msgClic').textContent='He vuelto a los puntos propuestos.'; pintaTodo();};
 $('verBlock').onclick=()=>{E.vista='block';pintaTodo();};
 $('verFoto').onclick=()=>{ if(!E.foto){$('msgClic').textContent='No has cargado el escaneo del póster.';return;} E.vista='foto';pintaTodo();};
 
@@ -459,18 +467,18 @@ function pintaMapa(){
 }
 function pintaLista(){
   const n=E.anclas.map(()=>0); E.pts.forEach(p=>n[p.k]++);
-  $('lista').innerHTML=E.anclas.map((a,k)=>{ if(!E.area[k]) return ''; const cm2=E.area[k]/(PXMM*10)**2;
+  $('lista').innerHTML=E.anclas.map((a,k)=>{ if(a.extra){ if(!n[k]) return ''; return `<div class="col"><span class="n">${a.num}</span><span class="chip" style="background:rgb(${a.rgb.join(',')})"></span><span class="t">Fuera de la lista<small class="mono">zona rayada</small></span><span class="p">1 punto</span></div>`; } if(!E.area[k]) return ''; const cm2=E.area[k]/(PXMM*10)**2;
     return `<div class="col${n[k]?'':' cero'}"><span class="n">${a.num}</span><span class="chip" style="background:rgb(${a.rgb.join(',')})"></span><span class="t">${esc(a.nombre||'Color '+a.num)}<small class="mono">${esc(a.notacion||'')}${a.notacion?' · ':''}${cm2<10?cm2.toFixed(1):Math.round(cm2)} cm²</small></span><span class="p">${n[k]?n[k]+(n[k]===1?' punto':' puntos'):'sin punto'}</span></div>`;}).join('');
 }
 function pintaInfo(){
-  const e=E.enc, cubreW=e.bw*e.a/PXMM, cubreH=e.bh*e.a/PXMM; const conColor=E.anclas.filter((a,k)=>E.area[k]).length;
+  const e=E.enc, cubreW=e.bw*e.a/PXMM, cubreH=e.bh*e.a/PXMM; const conColor=E.anclas.filter((a,k)=>E.area[k]||(a.extra&&E.pts.some(p=>p.k===k))).length;
   let t=`Hoja «${esc(E.nombre)}» · pieza de ${(E.anchoMM/10).toFixed(1)} × ${(E.altoMM/10).toFixed(1)} cm · ${conColor} colores · <b>${E.pts.length} puntos</b>.`;
   if(E.corr!==null&&E.corr>=0.6) t+=` Encaje con el escaneo: ${Math.round(E.corr*100)} % de parecido; la imagen simplificada cubre ${cubreW.toFixed(0)} × ${cubreH.toFixed(0)} mm de la pieza.`;
   else if(E.corr===null) t+=' Sin escaneo: he supuesto que la imagen simplificada ocupa toda la pieza y coloco cada punto en el centro de su mancha.';
   $('info').innerHTML=t;
   const av=E.avisos.slice(); const sinP=E.anclas.filter((a,k)=>E.area[k]&&!E.pts.some(p=>p.k===k)).map(a=>a.num);
   if(sinP.length) av.push('Colores sin ningún punto (sus manchas son demasiado pequeñas en esta hoja): '+sinP.join(', ')+'.');
-  if(E.fuera/(E.gw*E.gh)>0.02) av.push('La zona rayada ('+Math.round(E.fuera/(E.gw*E.gh)*100)+' % de la hoja) tiene colores que no están en la lista y no se mide.');
+  if(E.fuera/(E.gw*E.gh)>0.02) av.push('La zona rayada ('+Math.round(E.fuera/(E.gw*E.gh)*100)+' % de la hoja) tiene colores que no están en la lista: ahí no propongo puntos, pero puedes añadirlos haciendo clic donde quieras medir.');
   $('avisos').innerHTML=av.map(a=>`<div class="aviso">${esc(a)}</div>`).join('');
 }
 function pintaTodo(){pintaMapa();pintaLista();pintaInfo();}
