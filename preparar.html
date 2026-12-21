@@ -56,7 +56,7 @@
 <body>
 <div class="marco">
   <header>
-    <div class="eyebrow">Montcau · PC · preparar hoja v2</div>
+    <div class="eyebrow">Montcau · PC · preparar hoja v3</div>
     <h1>Preparar hoja de medida para el block-in</h1>
     <p>Carga un block-in de Color Study y esta página propone en qué puntos del póster medir con el Nix el color real de cada mancha. Las formas de las manchas no cambian. Al terminar descargas la guía para imprimir a tamaño real y la hoja de trabajo para la tableta.</p>
   </header>
@@ -289,7 +289,10 @@ $('calcular').onclick=async()=>{
     const esc0=Math.min(1,1600/bw); bw=Math.round(bw*esc0); bh=Math.round(bh*esc0);
     let bd=aDatos(im,0,0,im.naturalWidth,im.naturalHeight,bw,bh).data;
     // barra inferior de Color Study (gris oscuro uniforme)
-    let fin=bh; for(let y=bh-1;y>bh*0.6;y--){let n=0; for(let x=0;x<bw;x+=3){const i=(y*bw+x)*4,r=bd[i],g=bd[i+1],b=bd[i+2]; if(Math.max(r,g,b)-Math.min(r,g,b)<14&&(r+g+b)/3<95)n++;} if(n>bw/3*0.6) fin=y; else if(fin<bh) break;}
+    // se reconoce por SU color (el de la última fila), no por ser oscura: una imagen muy oscura no debe confundirse con la barra
+    let fin=bh; { const med=c=>{const v=[]; for(let x=0;x<bw;x+=3) v.push(bd[((bh-1)*bw+x)*4+c]); v.sort((p,q)=>p-q); return v[v.length>>1];}; const ref=[med(0),med(1),med(2)];
+      if(Math.max(...ref)-Math.min(...ref)<14&&(ref[0]+ref[1]+ref[2])/3<95){
+        for(let y=bh-1;y>bh*0.6;y--){let n=0; for(let x=0;x<bw;x+=3){const i=(y*bw+x)*4; if(Math.abs(bd[i]-ref[0])<=5&&Math.abs(bd[i+1]-ref[1])<=5&&Math.abs(bd[i+2]-ref[2])<=5)n++;} if(n>bw/3*0.6) fin=y; else break;} } }
     if(fin<bh&&fin>bh*0.985) fin=bh; E.barra=bh-fin; bh=fin;
     // 2. colores planos
     ponEstado('Separando las manchas…'); await pausa();
