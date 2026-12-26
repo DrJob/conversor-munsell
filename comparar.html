@@ -96,7 +96,7 @@
 <body>
 <div class="marco">
   <header>
-    <div class="eyebrow">Montcau · tableta · comparar mezcla v1 (prueba)</div>
+    <div class="eyebrow">Montcau · tableta · comparar mezcla v2 (prueba)</div>
     <h1>Comparar una mezcla con su color objetivo</h1>
     <p>Para los colores que no caen en una ficha del libro. Fotografía tu mezcla rodeada de las fichas vecinas: como sé qué notación tiene cada ficha y veo cómo ha salido en la foto, calculo cómo se vería ahí el color objetivo y te digo cuánto se aparta tu mezcla en valor, croma y tono. Es una segunda opinión: la tira de acetato contra el póster sigue mandando.</p>
   </header>
@@ -124,6 +124,7 @@
     <div class="fila"><label class="btn-primario" style="padding:11px 16px;border-radius:8px;font-weight:600;font-size:14.5px;cursor:pointer">Hacer la foto<input type="file" id="camara" accept="image/*" capture="environment" hidden></label>
       <label class="btn-sec" style="padding:11px 16px;border-radius:8px;font-weight:600;font-size:14.5px;cursor:pointer;border:1px solid var(--linea)">Elegir una foto guardada<input type="file" id="galeria" accept="image/*" hidden></label>
       <label for="radio" style="font-size:13px;font-weight:600">Tamaño del círculo</label><input type="range" id="radio" min="4" max="60" value="16" style="width:140px"></div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;margin-top:10px"><input type="checkbox" id="mantener" checked> Mantener los toques en la foto siguiente (tableta en un soporte y fichas sin mover: solo cambias la mezcla y repites la foto)</label>
     <div id="guia" hidden></div>
     <div id="items"></div>
     <canvas id="vista" hidden></canvas>
@@ -451,7 +452,8 @@ async function cargaFoto(file){ if(!file) return; const av=$('avisos'); av.textC
     const w0=bmp.width||bmp.naturalWidth, h0=bmp.height||bmp.naturalHeight, k=Math.min(1,2200/Math.max(w0,h0));
     const c=document.createElement('canvas'); c.width=Math.round(w0*k); c.height=Math.round(h0*k);
     const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(bmp,0,0,c.width,c.height); E.img=c; E.ctx=x;
-    const v=$('vista'); v.width=c.width; v.height=c.height; v.hidden=false; limpiaToques(); pinta(); v.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+    const v=$('vista'); const igual=v.width===c.width&&v.height===c.height&&!v.hidden; v.width=c.width; v.height=c.height; v.hidden=false;
+    if($('mantener').checked&&igual&&items().some(it=>it.pos)){ remuestrea(); pinta(); } else { limpiaToques(); pinta(); } v.scrollIntoView({behavior:'smooth',block:'nearest'}); }
   catch(e){ av.textContent='No he podido abrir la foto: '+e.message; av.className='estado err'; } }
 function radioPx(){ return Math.max(3,Math.round(+$('radio').value*E.img.width/2200)); }
 function muestra(px,py){ // píxel real más cercano al centro (mediana) del círculo: nunca una media
