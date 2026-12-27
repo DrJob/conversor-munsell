@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#8b8a88">
+<title>Guía de formas · cámara</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icono-guia.png">
+<link rel="apple-touch-icon" href="icono-guia.png">
+<style>
+  :root{--cabina:#8b8a88;--papel:#f3f2f0;--papel-borde:#dedcd8;--tinta:#1c1b1a;--tinta-suave:#57544f;--tinta-tenue:#87847e;--linea:#ccc9c4;--acento:#245b4e;--acento-suave:#e0ece8;--aviso:#9a5a12;--chip-borde:#12110f;--r:10px}
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  html{-webkit-text-size-adjust:100%}
+  body{background:var(--cabina);color:var(--tinta);font-family:system-ui,Roboto,"Segoe UI",-apple-system,sans-serif;line-height:1.45;padding:max(18px,env(safe-area-inset-top)) 16px 48px;-webkit-font-smoothing:antialiased}
+  .mono{font-family:ui-monospace,"Roboto Mono","DejaVu Sans Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+  .marco{max-width:1080px;margin:0 auto}
+  header{color:#f5f4f2;margin-bottom:18px;padding:2px 4px}
+  .eyebrow{font-size:11px;letter-spacing:.24em;text-transform:uppercase;opacity:.8;margin-bottom:5px}
+  header h1{font-size:21px;font-weight:700}
+  header p{font-size:13px;opacity:.92;margin-top:5px;max-width:82ch}
+  .panel{background:var(--papel);border:1px solid var(--papel-borde);border-radius:var(--r);box-shadow:0 2px 12px rgba(0,0,0,.16);margin-bottom:14px;padding:16px 18px 18px}
+  .panel h2{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--tinta-tenue);margin-bottom:12px}
+  .campo{display:grid;grid-template-columns:minmax(200px,280px) 1fr;gap:6px 14px;align-items:center;padding:9px 0;border-top:1px solid var(--linea)}
+  .campo:first-of-type{border-top:0}
+  .campo>label{font-size:13.5px;font-weight:600}
+  .campo small{display:block;font-weight:400;color:var(--tinta-suave);font-size:12px}
+  @media(max-width:720px){.campo{grid-template-columns:1fr}}
+  input[type=text],input[type=number],select,textarea{padding:8px 9px;font:inherit;font-size:14px;border:1px solid var(--linea);border-radius:8px;background:#fff;color:var(--tinta);max-width:100%}
+  input[type=text]{width:100%}
+  input[type=number]{width:84px}
+  textarea{width:100%;resize:vertical}
+  input[type=file]{font-size:13px;max-width:100%}
+  .fila{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  button{font:inherit;font-weight:600;cursor:pointer;border-radius:8px;border:1px solid transparent;padding:11px 16px;font-size:14.5px}
+  .btn-primario{background:var(--acento);color:#fff}
+  .btn-primario:disabled,.btn-sec:disabled{opacity:.5;cursor:default}
+  .btn-sec{background:#fff;color:var(--tinta);border-color:var(--linea)}
+  .mini{padding:8px 11px;font-size:12.5px}
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acento);outline-offset:1px}
+  .estado{font-size:13px;margin-top:10px;color:var(--tinta-suave)}
+  .estado.err{color:#8a2c1a}.estado.ok{color:var(--acento);font-weight:600}
+  .ayuda{font-size:12.5px;color:var(--tinta-suave);margin:8px 0}
+  .vacio{color:var(--tinta-tenue);font-size:13px;padding:6px 0}
+  .fuente{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--linea);font-size:13px}
+  .fuente .f-t{flex:1;min-width:200px}.fuente small{display:block;color:var(--tinta-suave);font-size:12px;word-break:break-word}
+  .fuente label{font-size:12px;color:var(--tinta-suave);font-weight:600;display:flex;gap:6px;align-items:center}
+  .fuente input{width:120px}
+  #resumenFam{font-size:13.5px;margin-bottom:12px}
+  .fam{background:#fff;border:1px solid var(--papel-borde);border-radius:9px;padding:12px 14px;margin-top:12px}
+  .fam-cab{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .fam-tit{flex:1;min-width:220px}.fam-tit small{display:block;color:var(--tinta-suave);font-size:12px;margin-top:3px}
+  .fam-k{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--tinta-tenue);display:block}
+  .in-nom{font-size:16px!important;font-weight:700;max-width:340px}
+  .fam-btn{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{display:inline-block;width:30px;height:24px;border-radius:5px;border:1px solid var(--chip-borde);flex:none}
+  .chip.grande{width:46px;height:46px;border-width:2px;border-radius:7px}
+  .rec{margin-top:10px;padding:8px 10px;background:var(--papel);border-radius:8px}
+  .rec-fila{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 0}
+  .rec-fila label{font-size:12px;font-weight:600;color:var(--tinta-suave);min-width:150px}
+  .rec-fila select{flex:1;min-width:150px;max-width:260px;font-size:13px;padding:6px 7px}
+  .rec-fila .in-txt{flex:1;min-width:220px;font-size:13px;padding:6px 8px}
+  .grp{font-size:12px;font-weight:700;color:var(--tinta-suave);margin:12px 0 4px;padding-top:8px;border-top:1px solid var(--papel-borde)}
+  .col{display:flex;gap:10px;align-items:center;padding:5px 0;font-size:12.5px;flex-wrap:wrap}
+  .col-t{width:200px;min-width:0}.col-t small{display:block;color:var(--tinta-suave)}
+  .col-r{flex:1;min-width:200px;display:flex;gap:4px 6px;align-items:center;flex-wrap:wrap;color:var(--tinta-suave)}
+  .col-r em{font-style:normal;color:var(--tinta-tenue)}
+  .pz{display:inline-flex;gap:5px;align-items:center;color:var(--tinta)}
+  .pz i{display:inline-block;width:13px;height:13px;border-radius:3px;border:1px solid var(--chip-borde)}
+  .hab-fam{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:5px 0;border-top:1px solid var(--papel-borde)}
+  .hab-fam>span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tinta-tenue);width:100%}
+  .hab{display:inline-flex;gap:6px;align-items:center;padding:5px 9px;font-size:12px;font-weight:500;background:#fff;border:1px solid var(--linea);color:var(--tinta)}
+  .hab small{color:var(--tinta-tenue);font-weight:400}
+  .hab i{width:13px;height:13px;border-radius:3px;border:1px solid var(--chip-borde);display:inline-block}
+  .hab.si{background:var(--acento-suave);border-color:var(--acento);color:var(--acento);font-weight:700}
+  #mapas figure{margin:12px 0}#mapas figcaption{font-size:12.5px;font-weight:700;color:var(--tinta-suave);margin-bottom:4px}#mapas img{width:100%;height:auto;border:2px solid var(--chip-borde);border-radius:6px;display:block}
+  details summary{cursor:pointer;font-size:13px;font-weight:600;padding:6px 0}
+  footer{color:#eceae7;text-align:center;font-size:11px;margin-top:20px;opacity:.75}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+  #escena{position:relative;overflow:hidden;background:#333;border:2px solid var(--chip-borde);border-radius:6px;line-height:0;margin-top:10px}
+  #escena video,#escena img{width:100%;height:auto;display:block}
+  #capa{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+  .asa{position:absolute;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;border:3px solid #00e5ff;box-shadow:0 0 0 2px #000,inset 0 0 0 2px #000;touch-action:none;cursor:grab;background:radial-gradient(circle,transparent 0 5px,rgba(0,0,0,.18) 6px)}
+  .asa::before,.asa::after{content:"";position:absolute;background:#00e5ff}
+  .asa::before{left:50%;top:-9px;width:2px;height:16px;margin-left:-1px;box-shadow:0 56px 0 #00e5ff}
+  .asa::after{top:50%;left:-9px;height:2px;width:16px;margin-top:-1px;box-shadow:56px 0 0 #00e5ff}
+  .asa b{position:absolute;left:100%;top:-14px;font:700 15px/1 system-ui,sans-serif;color:#00e5ff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000}
+  .asa.sel{border-color:#ffe100}.asa.sel b{color:#ffe100}
+  .barra{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:13.5px}
+  .barra label{display:inline-flex;gap:6px;align-items:center}
+  .flechas button{padding:9px 13px;font-size:16px}
+  #guia{font-size:14.5px;font-weight:600;margin:10px 0 0;padding:10px 12px;background:var(--acento-suave);border-radius:8px;color:var(--acento);line-height:1.4}
+</style>
+</head>
+<body>
+<div class="marco">
+  <header>
+    <div class="eyebrow">Montcau · tableta · guía de formas v1 (prueba)</div>
+    <h1>Guía de formas con la cámara</h1>
+    <p>Dibuja encima de lo que ve la cámara los contornos del block-in, el número de cada color y los puntos donde mediste con el Nix. Sirve para situar manchas y vigilar que nada se ha desplazado; para la orografía fina, el acetato a tamaño real sigue siendo más exacto. La cámara no mide color: aquí solo se usan formas y posiciones.</p>
+  </header>
+
+  <section class="panel">
+    <h2>1 · La guía</h2>
+    <div class="campo"><label for="proy">Archivo de trabajo de «Mezclas madre»<small>El que se guarda allí con «Guardar el trabajo en un archivo», con las hojas de las secciones cargadas. De él salen los contornos, los números y los puntos.</small></label>
+      <div><input type="file" id="proy" accept=".json,application/json"><div id="estadoProy" class="estado" role="status"></div></div></div>
+    <div id="opciones" hidden>
+    <div class="campo"><label for="ver">Qué quiero ver</label><select id="ver"></select></div>
+    <div class="campo"><label for="esq">Las cuatro esquinas que marco son<small>Las del cuadro entero sirven siempre. Las de una sección sirven para una pieza cortada del póster, o para acercarte a ese tercio del lienzo si tienes marcados sus límites.</small></label>
+      <select id="esq"><option value="entero">Las del cuadro entero (lienzo o póster)</option><option value="seccion">Las de la sección elegida</option></select></div>
+    <div class="campo"><label>Capas</label><div class="barra" style="margin-top:0">
+      <label><input type="checkbox" id="cLineas" checked> Contornos</label><label><input type="checkbox" id="cRelleno"> Colores</label><label><input type="checkbox" id="cNumeros" checked> Números</label><label><input type="checkbox" id="cPuntos" checked> Puntos del Nix</label>
+      <label>Color de las líneas <select id="cColor"><option value="amarillo">Amarillo</option><option value="cian">Cian</option><option value="verde">Verde</option><option value="magenta">Magenta</option><option value="rojo">Rojo</option><option value="blanco">Blanco</option></select></label></div></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panelCam" hidden>
+    <h2>2 · La cámara</h2>
+    <div class="fila"><button class="btn-primario" id="vivo">Cámara en directo</button><button class="btn-sec" id="congelar" hidden>Congelar</button>
+      <label class="btn-sec" style="padding:11px 16px;border-radius:8px;font-weight:600;font-size:14.5px;cursor:pointer;border:1px solid var(--linea)">Hacer una foto<input type="file" id="camara" accept="image/*" capture="environment" hidden></label>
+      <label class="btn-sec" style="padding:11px 16px;border-radius:8px;font-weight:600;font-size:14.5px;cursor:pointer;border:1px solid var(--linea)">Elegir una foto<input type="file" id="galeria" accept="image/*" hidden></label></div>
+    <div id="estadoCam" class="estado" role="status"></div>
+    <div id="guia" hidden></div>
+    <div class="barra" id="mandos" hidden>
+      <label><input type="checkbox" id="mostrar" checked> Mostrar la guía</label>
+      <label>Transparencia <input type="range" id="opac" min="10" max="100" value="85" style="width:130px"></label>
+      <label><input type="checkbox" id="grises"> Ver en grises</label>
+      <label><input type="checkbox" id="asas" checked> Mostrar las esquinas</label>
+      <span class="flechas">Ajuste fino de la esquina <b id="cual">1</b>: <button class="btn-sec" data-f="-1,0" aria-label="Mover a la izquierda">←</button> <button class="btn-sec" data-f="0,-1" aria-label="Mover arriba">↑</button> <button class="btn-sec" data-f="0,1" aria-label="Mover abajo">↓</button> <button class="btn-sec" data-f="1,0" aria-label="Mover a la derecha">→</button></span>
+      <button class="btn-sec mini" id="reinicia">Recolocar las esquinas</button>
+    </div>
+    <div id="escena" hidden>
+      <video id="video" playsinline muted hidden></video><img id="foto" alt="Foto del cuadro" hidden>
+      <canvas id="capa"></canvas>
+      <div class="asa" data-i="0"><b>1</b></div><div class="asa" data-i="1"><b>2</b></div><div class="asa" data-i="2"><b>3</b></div><div class="asa" data-i="3"><b>4</b></div>
+    </div>
+    <div class="ayuda" style="margin-top:10px">Esquina 1, arriba a la izquierda; 2, arriba a la derecha; 3, abajo a la derecha; 4, abajo a la izquierda. En directo, la guía solo encaja mientras la tableta no se mueva: ponla en un soporte. Con una foto puedes sujetarla a mano. Para afinar, amplía la pantalla con dos dedos o usa las flechas.</div>
+  </section>
+  <footer>Todo se calcula en tu aparato · la imagen de la cámara no sale de él</footer>
+</div>
+<script>
+"use strict";
+/* ---------- Munsell por renotación (ASTM D1535 / Centore 2014) — el mismo cálculo del conversor ---------- */
+const XY_C=[0.31006,0.31616];
+function lumASTM(V){return 1.1914*V-0.22533*V*V+0.23352*V**3-0.020484*V**4+0.00081939*V**5;}
+function valueASTM(Y){
+  if(Y<=0) return 0; if(Y>=100) return 10;
+  let lo=0,hi=10; for(let i=0;i<50;i++){const m=(lo+hi)/2;(lumASTM(m)<Y)?lo=m:hi=m;} return (lo+hi)/2;
+}
+function hueAngle(h){
+  let s=((h/10-0.5)%10+10)%10;
+  const X=[0,2,3,4,5,6,8,9,10],Y=[0,45,70,135,160,225,255,315,360];
+  for(let i=0;i<8;i++) if(s>=X[i]&&s<=X[i+1]) return Y[i]+(s-X[i])*(Y[i+1]-Y[i])/(X[i+1]-X[i]);
+  return 0;
+}
+let EXTRAP=false;
+const PLANES=[0.2,0.4,0.6,0.8,1,2,3,4,5,6,7,8,9,10];
+function gridXY(V,k,c){
+  let rows=REN[String(V)][k]; const i=c/2-1;
+  if(i<rows.length) return rows[i];
+  EXTRAP=true;
+  if(rows.length===0){ for(const P of PLANES){ if(P>V && REN[String(P)][k].length) { rows=REN[String(P)][k]; break; } } }
+  if(rows.length===1){ const b=rows[0]; const t=c/2; return [XY_C[0]+(b[0]-XY_C[0])*t, XY_C[1]+(b[1]-XY_C[1])*t]; }
+  const n=rows.length; const a=rows[n-2],b=rows[n-1]; const t=(c-2*n)/2+1;
+  return [b[0]+(b[0]-a[0])*t, b[1]+(b[1]-a[1])*t];
+}
+function inR(h,ranges){for(const [a,b] of ranges) if(h>a&&h<b) return true; return false;}
+function method(V,c,h){
+  if(V<1) return 'L';
+  const R=(...r)=>inR(h,r)?'R':'L';
+  switch(V){
+    case 1: if(c==2)return R([15,30],[60,85]); if(c==4)return R([12.5,27.5],[57.5,80]); if(c==6)return R([55,80]); if(c==8)return R([67.5,77.5]); return R([72.5,77.5]);
+    case 2: if(c==2)return R([15,27.5],[77.5,80]); if(c==4)return R([12.5,30],[62.5,80]); if(c==6)return R([7.5,22.5],[62.5,80]); if(c==8)return R([7.5,15],[60,80]); return R([65,77.5]);
+    case 3: if(c==2)return R([10,37.5],[65,85]); if(c==4)return R([5,37.5],[55,72.5]); if(c<=10)return R([7.5,37.5],[57.5,82.5]); return R([7.5,42.5],[57.5,80]);
+    case 4: if(c<=4)return R([7.5,42.5],[57.5,85]); if(c<=8)return R([7.5,40],[57.5,82.5]); return R([7.5,40],[57.5,80]);
+    case 5: if(c==2)return R([5,37.5],[55,85]); if(c<=8)return R([2.5,42.5],[55,85]); return R([2.5,42.5],[55,82.5]);
+    case 6: if(c<=4)return R([5,37.5],[55,87.5]); if(c==6)return R([5,42.5],[57.5,87.5]); if(c<=10)return R([5,42.5],[60,85]); if(c<=14)return R([5,42.5],[60,82.5]); return R([5,42.5],[60,80]);
+    case 7: if(c<=6)return R([5,42.5],[60,85]); if(c==8)return R([5,42.5],[60,82.5]); if(c==10)return R([30,42.5],[5,25],[60,82.5]); if(c==12)return R([30,42.5],[7.5,27.5],[80,82.5]); return R([32.5,40],[7.5,15],[80,82.5]);
+    case 8: if(c<=12)return R([5,40],[60,85]); return R([32.5,40],[5,15],[60,85]);
+    case 9: if(c<=4)return R([5,40],[55,80]); if(c<=14)return R([5,42.5]); return R([35,42.5]);
+  }
+  return 'L';
+}
+function ovoidXY(h,V,c){
+  const kq=h/2.5; const kr=Math.round(kq);
+  if(Math.abs(kq-kr)<1e-9){ return gridXY(V,((kr-1)%40+40)%40,c); }
+  const hcw=2.5*Math.floor(kq), hccw=hcw+2.5;
+  const kcw=((Math.round(hcw/2.5)-1)%40+40)%40, kccw=(kcw+1)%40;
+  const p0=gridXY(V,kcw,c), p1=gridXY(V,kccw,c);
+  let a0=hueAngle(hcw===0?100:hcw), a1=hueAngle(hccw), a=hueAngle(h);
+  if(a0>a1){ a0-=360; if(a>a1) a-=360; }
+  const t=(a-a0)/(a1-a0);
+  if(method(V,c,h)==='L') return [p0[0]+t*(p1[0]-p0[0]), p0[1]+t*(p1[1]-p0[1])];
+  const r0=Math.hypot(p0[0]-XY_C[0],p0[1]-XY_C[1]), r1=Math.hypot(p1[0]-XY_C[0],p1[1]-XY_C[1]);
+  let f0=Math.atan2(p0[1]-XY_C[1],p0[0]-XY_C[0])*180/Math.PI, f1=Math.atan2(p1[1]-XY_C[1],p1[0]-XY_C[0])*180/Math.PI;
+  if(f0-f1>180) f1+=360; if(f1-f0>180) f0+=360;
+  const r=r0+t*(r1-r0), f=(f0+t*(f1-f0))*Math.PI/180;
+  return [XY_C[0]+r*Math.cos(f), XY_C[1]+r*Math.sin(f)];
+}
+function planeXY(h,V,C){
+  if(V>=10) return XY_C;
+  const cm=2*Math.floor(C/2), cp=cm+2;
+  const p1=ovoidXY(h,V,cp);
+  const p0= cm===0? XY_C : ovoidXY(h,V,cm);
+  const t=(C-cm)/2;
+  return [p0[0]+t*(p1[0]-p0[0]), p0[1]+t*(p1[1]-p0[1])];
+}
+function forwardXY(h,V,C){
+  if(C<1e-9) return XY_C;
+  let lo=null,hi=null;
+  for(let i=0;i<PLANES.length;i++){ if(PLANES[i]<=V) lo=PLANES[i]; if(PLANES[i]>=V&&hi===null) hi=PLANES[i]; }
+  if(lo===null){ const p=planeXY(h,0.2,C); const t=V/0.2; return [XY_C[0]+t*(p[0]-XY_C[0]), XY_C[1]+t*(p[1]-XY_C[1])]; }
+  if(hi===null) hi=10;
+  if(lo===hi) return planeXY(h,lo,C);
+  const p0=planeXY(h,lo,C), p1=planeXY(h,hi,C);
+  const Y=lumASTM(V), Y0=lumASTM(lo), Y1=lumASTM(hi); const t=(Y-Y0)/(Y1-Y0);
+  return [p0[0]+t*(p1[0]-p0[0]), p0[1]+t*(p1[1]-p0[1])];
+}
+function xyYToMunsell(x,y,Y,guess){
+  const V=valueASTM(Y); EXTRAP=false;
+  const dx=x-XY_C[0], dy=y-XY_C[1];
+  const rho=Math.hypot(dx,dy);
+  if(rho<1e-6||V>=9.999) return {h:NaN,V,C:0,iters:0,ok:true};
+  let h=guess&&isFinite(guess.h)?guess.h:50, C=guess&&guess.C>0?guess.C:Math.max(0.5,rho*60);
+  let ok=false,it=0;
+  for(;it<80;it++){
+    const p=forwardXY(h,V,C); const rx=p[0]-x, ry=p[1]-y; const err=Math.hypot(rx,ry);
+    if(err<2e-8){ok=true;break;}
+    const dh=0.05, dC=0.05;
+    const ph=forwardXY(((h+dh-1e-9)%100+100)%100+1e-9,V,C), pc=forwardXY(h,V,C+dC);
+    const J=[[(ph[0]-p[0])/dh,(pc[0]-p[0])/dC],[(ph[1]-p[1])/dh,(pc[1]-p[1])/dC]];
+    const det=J[0][0]*J[1][1]-J[0][1]*J[1][0]; if(Math.abs(det)<1e-14) break;
+    let sh=(-rx*J[1][1]+ry*J[0][1])/det, sC=(-ry*J[0][0]+rx*J[1][0])/det;
+    const m=Math.max(1,Math.abs(sh)/10,Math.abs(sC)/4); sh/=m; sC/=m;
+    h=((h+sh-1e-9)%100+100)%100+1e-9; C=Math.max(0.02,C+sC);
+  }
+  return {h,V,C,iters:it,ok};
+}
+const FAM=["R","YR","Y","GY","G","BG","B","PB","P","RP"];
+const FAM_NOMBRE={R:'rojo',YR:'naranja',Y:'amarillo',GY:'verde amarillento',G:'verde',BG:'verde azulado',B:'azul',PB:'azul violáceo',P:'violeta',RP:'púrpura rojizo'};
+function norm100(h){ return ((h-1e-9)%100+100)%100+1e-9; }
+function fmt(n,d=1){return (Math.round(n*10**d)/10**d).toFixed(d);}
+function hueText(h,dec=1){ h=norm100(h); let idx=Math.floor((h-1e-9)/10); let step=h-idx*10;
+  if(step<0.05){step=10;idx=(idx+9)%10;}
+  let s=step.toFixed(dec); if(dec>0) s=s.replace(/\.0$/,'');
+  return s+FAM[idx%10]; }
+function pagina(h){ let hs=Math.round(norm100(h)/2.5)*2.5; if(hs<=0) hs=100; if(hs>100) hs-=100; return hs; }
+
+/* ---------- Colorimetría ---------- */
+const WP = { D50:[96.422,100,82.521], D65:[95.047,100,108.883], C:[98.074,100,118.232] };
+const BRAD=[[0.8951,0.2664,-0.1614],[-0.7502,1.7135,0.0367],[0.0389,-0.0685,1.0296]];
+const BRAD_INV=[[0.9869929,-0.1470543,0.1599627],[0.4323053,0.5183603,0.0492912],[-0.0085287,0.0400428,0.9684867]];
+function mv(M,v){return [M[0][0]*v[0]+M[0][1]*v[1]+M[0][2]*v[2],M[1][0]*v[0]+M[1][1]*v[1]+M[1][2]*v[2],M[2][0]*v[0]+M[2][1]*v[1]+M[2][2]*v[2]];}
+function labToXYZ(L,a,b,wp){
+  const fy=(L+16)/116, fx=fy+a/500, fz=fy-b/200;
+  const g=t=>{const t3=t*t*t; return t3>0.008856? t3 : (t-16/116)/7.787;};
+  return [wp[0]*g(fx), wp[1]*g(fy), wp[2]*g(fz)];
+}
+function bradford(XYZ,srcWP,dstWP){
+  const cs=mv(BRAD,srcWP), cd=mv(BRAD,dstWP), c=mv(BRAD,XYZ);
+  return mv(BRAD_INV,[c[0]*cd[0]/cs[0], c[1]*cd[1]/cs[1], c[2]*cd[2]/cs[2]]);
+}
+const encG=c=>{c=Math.max(0,Math.min(1,c)); return c<=0.0031308?12.92*c:1.055*Math.pow(c,1/2.4)-0.055;};
+function xyz65ToSRGB(XYZ){
+  const X=XYZ[0]/100,Y=XYZ[1]/100,Z=XYZ[2]/100;
+  return [3.2406*X-1.5372*Y-0.4986*Z, -0.9689*X+1.8758*Y+0.0415*Z, 0.0557*X-0.2040*Y+1.0570*Z].map(v=>Math.round(encG(v)*255));
+}
+function labToSRGB(L,a,b,wp){ return xyz65ToSRGB(bradford(labToXYZ(L,a,b,wp),wp,WP.D65)); }
+/* Munsell (tono ASTM, valor, croma) -> sRGB para pantalla y PDF (xy en C -> Bradford a D65) */
+function munsellToSRGB(h,V,C){
+  const Y=lumASTM(Math.max(0,Math.min(10,V)));
+  const xy=(!isFinite(h)||C<1e-6)?XY_C:forwardXY(norm100(h),V,C);
+  const XYZc=[xy[0]/xy[1]*Y,Y,(1-xy[0]-xy[1])/xy[1]*Y];
+  return xyz65ToSRGB(bradford(XYZc,WP.C,WP.D65));
+}
+const AJUSTE_TONO=0.32;   /* el mismo ajuste del conversor al libro de Josep */
+function labToMunsell(L,a,b,ilum,ajustar){
+  if(!isFinite(L)||!isFinite(a)||!isFinite(b)) return null;
+  const wp=WP[ilum]||WP.D65;
+  const XYZc=bradford(labToXYZ(L,a,b,wp),wp,WP.C);
+  const s=XYZc[0]+XYZc[1]+XYZc[2];
+  const x= s>0? XYZc[0]/s : XY_C[0], y= s>0? XYZc[1]/s : XY_C[1];
+  const r=xyYToMunsell(x,y,XYZc[1]);
+  let h=r.h; if(ajustar&&isFinite(h)) h=norm100(h+AJUSTE_TONO);
+  const neutro=!isFinite(h)||r.C<0.5;
+  return {h:neutro?NaN:h,V:r.V,C:neutro?0:r.C,neutro,rgb:labToSRGB(L,a,b,wp)};
+}
+function parseNotacion(s){
+  s=String(s).replace(/,/g,'.').trim();
+  let m=s.match(/^N\s*(\d+(?:\.\d+)?)/i); if(m) return {neutro:true,V:+m[1],C:0,h:NaN};
+  m=s.match(/^(\d+(?:\.\d+)?)\s*(YR|GY|BG|PB|RP|R|Y|G|B|P)\s+(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/i); if(!m) return null;
+  let h=FAM.indexOf(m[2].toUpperCase())*10+(+m[1]); if(h<=0) h+=100;
+  const C=+m[4];
+  return {neutro:C<0.5,h:C<0.5?NaN:h,V:+m[3],C:C<0.5?0:C};
+}
+function notacion(c){ return c.neutro? `N ${fmt(c.V,1)}/` : `${hueText(c.h,1)} ${fmt(c.V,1)}/${fmt(c.C,1).replace(/\.0$/,'')}`; }
+
+/* ---------- Rueda de Florent Farges (tabla de Josep: grados -> página Munsell) ---------- */
+const FARGES=[[335,0.5],[340,3],[345,5.5],[350,7],[355,8.5],[360,9],[365,9],[370,9.5],[375,10],[380,10.5],[385,11],[390,12],[395,13],[400,14.5],[405,16],[410,18],[415,20],[420,22],[425,24.5],[430,26.5],[435,28.5],[440,30],[445,33],[450,35.5],[455,37],[460,38],[465,38.5],[470,39],[475,39.5],[480,39.5],[485,39.5],[490,40],[495,40],[500,41],[505,41.5],[510,42.5],[515,43.5],[520,44.5],[525,47],[530,50],[535,54],[540,57.5],[545,61.5],[550,66],[555,69.5],[560,73],[565,75.5],[570,77.5],[575,79.5],[580,80.5],[585,81.5],[590,82],[595,82.5],[600,82.5],[605,82.5],[610,83],[615,83],[620,83],[625,83.5],[630,84],[635,84.5],[640,85],[645,85.5],[650,86.5],[655,87],[660,88],[665,89],[670,90],[675,91.5],[680,93],[685,95],[690,97.5],[695,100.5]];
+function farges(h){ // tono ASTM -> grados de la rueda de Farges
+  let x=norm100(h); if(x<0.5) x+=100;
+  let lo=null,hi=null;
+  for(let i=0;i<FARGES.length-1;i++){ const a=FARGES[i],b=FARGES[i+1]; if(x>=a[1]&&x<=b[1]){ if(lo===null) lo=i; hi=i; } }
+  if(lo===null) return null;
+  const a=FARGES[lo], b=FARGES[hi+1];
+  let d; if(b[1]===a[1]) d=(a[0]+b[0])/2; else if(lo===hi) d=a[0]+(x-a[1])/(b[1]-a[1])*(b[0]-a[0]);
+  else { // tramos planos: el centro
+    const A=FARGES[lo],B=FARGES[lo+1]; const d1= B[1]===A[1]? A[0] : A[0]+(x-A[1])/(B[1]-A[1])*(B[0]-A[0]);
+    const C2=FARGES[hi],D=FARGES[hi+1]; const d2= D[1]===C2[1]? D[0] : C2[0]+(x-C2[1])/(D[1]-C2[1])*(D[0]-C2[0]);
+    d=(d1+d2)/2; }
+  return Math.round(((d%360)+360)%360);
+}
+
+/* ---------- Lab en D65 de cualquier color, diferencia CIEDE2000 y fichas del libro ---------- */
+function fLab(t){return t>0.008856?Math.cbrt(t):7.787*t+16/116;}
+function xyzToLab(X,Y,Z,wp){const fx=fLab(X/wp[0]),fy=fLab(Y/wp[1]),fz=fLab(Z/wp[2]);return [116*fy-16,500*(fx-fy),200*(fy-fz)];}
+function munsellToLab65(h,V,C){
+  const Y=lumASTM(Math.max(0,Math.min(10,V))); const xy=(!isFinite(h)||C<1e-6)?XY_C:forwardXY(norm100(h),V,C);
+  const X65=bradford([xy[0]/xy[1]*Y,Y,(1-xy[0]-xy[1])/xy[1]*Y],WP.C,WP.D65); return xyzToLab(X65[0],X65[1],X65[2],WP.D65);
+}
+const LIN8=new Float32Array(256); for(let i=0;i<256;i++){const c=i/255;LIN8[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+function rgbToLab65(r,g,b){const R=LIN8[r],G=LIN8[g],B=LIN8[b];
+  return xyzToLab(100*(0.4124564*R+0.3575761*G+0.1804375*B),100*(0.2126729*R+0.7151522*G+0.0721750*B),100*(0.0193339*R+0.1191920*G+0.9503041*B),WP.D65);}
+function dE00(p,q){ // p, q = [L,a,b]
+  const rad=Math.PI/180, L1=p[0],a1=p[1],b1=p[2],L2=q[0],a2=q[1],b2=q[2];
+  const C1=Math.hypot(a1,b1), C2=Math.hypot(a2,b2), Cm=(C1+C2)/2;
+  const G=0.5*(1-Math.sqrt(Cm**7/(Cm**7+25**7)));
+  const ap1=(1+G)*a1, ap2=(1+G)*a2, Cp1=Math.hypot(ap1,b1), Cp2=Math.hypot(ap2,b2);
+  const hp=(x,y)=>{ if(x===0&&y===0) return 0; let h=Math.atan2(y,x)/rad; return h<0?h+360:h; };
+  const h1=hp(ap1,b1), h2=hp(ap2,b2);
+  const dL=L2-L1, dC=Cp2-Cp1;
+  let dh=0; if(Cp1*Cp2!==0){ dh=h2-h1; if(dh>180) dh-=360; else if(dh<-180) dh+=360; }
+  const dH=2*Math.sqrt(Cp1*Cp2)*Math.sin(dh/2*rad);
+  const Lm=(L1+L2)/2, Cpm=(Cp1+Cp2)/2;
+  let hm=h1+h2; if(Cp1*Cp2!==0){ if(Math.abs(h1-h2)<=180) hm=(h1+h2)/2; else hm=(h1+h2<360)?(h1+h2+360)/2:(h1+h2-360)/2; }
+  const T=1-0.17*Math.cos((hm-30)*rad)+0.24*Math.cos(2*hm*rad)+0.32*Math.cos((3*hm+6)*rad)-0.20*Math.cos((4*hm-63)*rad);
+  const dTh=30*Math.exp(-(((hm-275)/25)**2));
+  const Rc=2*Math.sqrt(Cpm**7/(Cpm**7+25**7));
+  const Sl=1+0.015*(Lm-50)**2/Math.sqrt(20+(Lm-50)**2), Sc=1+0.045*Cpm, Sh=1+0.015*Cpm*T;
+  const Rt=-Math.sin(2*dTh*rad)*Rc;
+  return Math.sqrt((dL/Sl)**2+(dC/Sc)**2+(dH/Sh)**2+Rt*(dC/Sc)*(dH/Sh));
+}
+const valTxt=v=>String(v).replace(/\.0$/,'');
+function fichaCalculada(c){ // la ficha más cercana, como la da el conversor
+  const Vs=Math.round(c.V*2)/2;
+  if(c.neutro) return {txt:`N ${valTxt(Vs)}/`,pag:null,V:Vs,C:0};
+  let Cs=Math.round(c.C/2)*2; if(Cs<2&&c.C>=0.5) Cs=1; if(Cs<1) Cs=1;
+  const p=pagina(c.h); return {txt:`${hueText(p)} ${valTxt(Vs)}/${Cs}`,pag:p,V:Vs,C:Cs};
+}
+function fichasLibro(c){ // las fichas del libro de Josep entre las que cae el color
+  // valor: el de la ficha calculada; si es un .5 (salvo 2.5, que el libro trae), las dos de valor entero
+  const Vs=Math.max(2.5,Math.min(9,Math.round(c.V*2)/2)); const vals= (Vs%1&&Vs!==2.5)? [Vs-0.5,Vs+0.5] : [Vs];
+  if(c.neutro) return vals.map(v=>({txt:`N ${valTxt(v)}/`,h:1000,V:v,C:0}));
+  // croma: si coincide con una ficha, esa; si cae entre dos, las dos
+  const C1=Math.round(c.C*10)/10; let cromas;
+  if(C1<=1) cromas=[1]; else if(C1<2) cromas=[1,2]; else { const lo=2*Math.floor(C1/2); cromas= Math.abs(C1-lo)<1e-9? [lo] : [lo,lo+2]; }
+  const out=[];
+  for(const cr of cromas){ let pags;
+    if(cr===1){ // el libro solo trae croma /1 en las páginas 5 y 10: la más cercana al tono (las dos si equidista)
+      const h=norm100(c.h), lo=Math.floor(h/5)*5, hi=lo+5, dl=h-lo, dh=hi-h;
+      pags= Math.abs(dl-dh)<0.05? [lo,hi] : dl<dh? [lo] : [hi]; pags=pags.map(p=>p<=0?p+100:p); }
+    else pags=[pagina(c.h)];
+    for(const p of pags) for(const v of vals) out.push({txt:`${hueText(p)} ${valTxt(v)}/${cr}`,h:p,V:v,C:cr}); }
+  return out;
+}
+const ordenFicha=(a,b)=>a.h-b.h||b.V-a.V||a.C-b.C;
+
+/* =====================================================================
+   5 · Mapas: dónde va cada color en la imagen del block-in
+   ===================================================================== */
+let sigHoja=1;
+function rleDe(L){const out=[]; let v=L[0],n=1; for(let i=1;i<L.length;i++){ if(L[i]===v) n++; else {out.push(v,n); v=L[i]; n=1;} } out.push(v,n); return out;}
+function rleA(h){ const L=new Int16Array(h.w*h.h); let i=0; for(let j=0;j<h.rle.length;j+=2){ const n=h.rle[j+1]; L.fill(h.rle[j],i,i+n); i+=n; } return L; }
+function emparejaHoja(h){ // la sección (fuente) a la que pertenece el mapa
+  const nor=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,''); let best=null,bs=0;
+  for(const f of S.fuentes){ const nums=new Set(S.colores.filter(c=>c.fid===f.id).map(c=>c.num));
+    const cub=h.cols.filter(c=>nums.has(c.num)).length/Math.max(1,h.cols.length);
+    const a=nor(f.seccion), b=nor(h.nombre); const nom= a===b?2 : (a&&b&&(a.includes(b)||b.includes(a)))?1:0;
+    if(nom===0&&cub<0.6) continue; if(cub<0.3) continue;
+    const s=nom*10+cub*5+(f.tipo==='medido'&&h.puntos.length?1:0); if(s>bs){bs=s;best=f.id;} }
+  return best;
+}
+function anadeHojaJSON(o,archivo){
+  if(!(o&&o.formato==='blockin-hoja'&&Array.isArray(o.manchas)&&o.w>0&&o.h>0)) throw new Error('no es una hoja de trabajo de «Preparar hoja»');
+  const mf=String(archivo).match(/^Hoja_blockin_(.+?)\.json$/i);   // el nombre del archivo manda: dentro puede haberse quedado el nombre por defecto
+  const h={id:sigHoja++,nombre:mf?mf[1].replace(/_/g,' '):(o.nombre||archivo),archivo,w:o.w,h:o.h,rle:o.manchas,cols:o.colores.map(c=>({num:c.num})),puntos:(o.puntos||[]).map(p=>({id:p.id,k:p.k,x:p.x,y:p.y})),fid:null,manual:false};
+  h.fid=emparejaHoja(h); S.hojas=S.hojas.filter(x=>!(x.nombre===h.nombre&&x.archivo===h.archivo)); S.hojas.push(h); return h;
+}
+function leerImagen(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>ok(im);im.onerror=()=>ko(new Error('no pude abrir la imagen'));im.src=u;});}
+async function anadeHojaImagen(file){ // imagen simplificada de Color Study: se reconoce a qué lista pertenece por sus colores planos
+  const listas=S.fuentes.filter(f=>f.tipo==='cs'); if(!listas.length) throw new Error('carga antes (o a la vez) la lista de colores de Color Study de esa imagen');
+  const im=await leerImagen(file); const esc=Math.min(1,1250/im.naturalWidth); let bw=Math.round(im.naturalWidth*esc), bh=Math.round(im.naturalHeight*esc);
+  const cv=document.createElement('canvas'); cv.width=bw; cv.height=bh; const cx=cv.getContext('2d',{willReadFrequently:true}); cx.imageSmoothingEnabled=false; cx.drawImage(im,0,0,bw,bh);
+  const bd=cx.getImageData(0,0,bw,bh).data;
+  // barra inferior de Color Study (gris oscuro uniforme): se reconoce por su color
+  let fin=bh; { const med=c=>{const v=[]; for(let x=0;x<bw;x+=3) v.push(bd[((bh-1)*bw+x)*4+c]); v.sort((p,q)=>p-q); return v[v.length>>1];}; const ref=[med(0),med(1),med(2)];
+    if(Math.max(...ref)-Math.min(...ref)<14&&(ref[0]+ref[1]+ref[2])/3<95){
+      for(let y=bh-1;y>bh*0.6;y--){let n=0; for(let x=0;x<bw;x+=3){const i=(y*bw+x)*4; if(Math.abs(bd[i]-ref[0])<=5&&Math.abs(bd[i+1]-ref[1])<=5&&Math.abs(bd[i+2]-ref[2])<=5)n++;} if(n>bw/3*0.6) fin=y; else break;} } }
+  if(fin<bh&&fin>bh*0.985) fin=bh; bh=fin;
+  const N=bw*bh, key=new Int32Array(N); for(let i=0;i<N;i++) key[i]= bd[i*4+3]<128? -1 : (bd[i*4]<<16)|(bd[i*4+1]<<8)|bd[i*4+2];
+  const interior=new Map();
+  for(let y=1;y<bh-1;y++)for(let x=1;x<bw-1;x++){const i=y*bw+x,k=key[i]; if(k>=0&&key[i-1]===k&&key[i+1]===k&&key[i-bw]===k&&key[i+bw]===k) interior.set(k,(interior.get(k)||0)+1);}
+  const umbral=Math.max(40,0.0003*N);
+  const planos=[...interior.entries()].filter(e=>e[1]>=umbral).map(e=>({k:e[0],n:e[1],lab:rgbToLab65((e[0]>>16)&255,(e[0]>>8)&255,e[0]&255)}));
+  if(planos.length<2) throw new Error('no parece una imagen simplificada de colores planos');
+  let mejor=null;
+  for(const f of listas){ const lista=S.colores.filter(c=>c.fid===f.id); const pares=[];
+    lista.forEach((l,i)=>planos.forEach((p,j)=>{const d=dE00(labDe(l),p.lab); if(d<6) pares.push([d,i,j]);})); pares.sort((a,b)=>a[0]-b[0]);
+    const uL=new Set(),uP=new Set(),anclas=[]; let px=0,err=0;
+    for(const [d,i,j] of pares){ if(uL.has(i)||uP.has(j)) continue; uL.add(i);uP.add(j); anclas.push({num:lista[i].num,lab:planos[j].lab}); px+=planos[j].n; err+=d; }
+    const nota=px/N-0.02*(anclas.length?err/anclas.length:9); if(anclas.length>=2&&(!mejor||nota>mejor.nota)) mejor={f,anclas,nota,sin:lista.length-anclas.length}; }
+  if(!mejor) throw new Error('sus colores no coinciden con los de ninguna lista cargada');
+  const anclas=mejor.anclas.sort((a,b)=>a.num-b.num), cache=new Map(), L=new Int16Array(N);
+  for(let i=0;i<N;i++){ const k=key[i]; if(k<0){L[i]=-1;continue;} let v=cache.get(k);
+    if(v===undefined){ const lab=rgbToLab65((k>>16)&255,(k>>8)&255,k&255); let b=-2,bd2=9; for(let a=0;a<anclas.length;a++){const d=dE00(lab,anclas[a].lab); if(d<bd2){bd2=d;b=a;}} v=b; cache.set(k,v); }
+    L[i]=v; }
+  // los bordes suavizados de la imagen dejan píxeles sueltos fuera de la lista: se funden con el vecino
+  for(let pasada=0;pasada<3;pasada++){ const A=L.slice(); for(let y=1;y<bh-1;y++)for(let x=1;x<bw-1;x++){ const i=y*bw+x; if(A[i]!==-2) continue; const v=[A[i-1],A[i+1],A[i-bw],A[i+bw]].filter(q=>q>=0); if(v.length>=2) L[i]=v[0]; } }
+  const h={id:sigHoja++,nombre:mejor.f.seccion,archivo:file.name,w:bw,h:bh,rle:rleDe(L),cols:anclas.map(a=>({num:a.num})),puntos:[],fid:mejor.f.id,manual:true};
+  S.hojas=S.hojas.filter(x=>!(x.fid===h.fid&&x.archivo===h.archivo)); S.hojas.push(h);
+  return {h,sin:mejor.sin};
+}
+function distBorde(A,w,h){ // distancia (px) al píxel más cercano de otro color
+  const INF=1e9, d=new Float32Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,v=A[i];
+    d[i]=(x===0||x===w-1||y===0||y===h-1)?0.5:((A[i-1]!==v||A[i+1]!==v||A[i-w]!==v||A[i+w]!==v)?0:INF);}
+  const a=1,bq=1.4142;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x;let v=d[i];
+    if(x>0)v=Math.min(v,d[i-1]+a); if(y>0){v=Math.min(v,d[i-w]+a); if(x>0)v=Math.min(v,d[i-w-1]+bq); if(x<w-1)v=Math.min(v,d[i-w+1]+bq);} d[i]=v;}
+  for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){const i=y*w+x;let v=d[i];
+    if(x<w-1)v=Math.min(v,d[i+1]+a); if(y<h-1){v=Math.min(v,d[i+w]+a); if(x<w-1)v=Math.min(v,d[i+w+1]+bq); if(x>0)v=Math.min(v,d[i+w-1]+bq);} d[i]=v;}
+  return d;
+}
+function idCorto(c){ if(esUnica()) return String(c.pn);
+  const partido=c.pids&&S.colores.some(o=>o!==c&&o.fid===c.fid&&o.num===c.num); return partido? c.pids.join('·') : String(c.num); }
+function mapaHoja(h,opc){ opc=opc||null;
+  const w=h.w,H=h.h,N=w*H,K=rleA(h);
+  const porNum=new Map(); S.colores.forEach((c,i)=>{ if(c.fid!==h.fid) return; if(!porNum.has(c.num)) porNum.set(c.num,[]); porNum.get(c.num).push(i); });
+  const deK=h.cols.map(hc=>porNum.get(hc.num)||[]);
+  const ptsK=h.cols.map(()=>[]); h.puntos.forEach(p=>{ const cs=deK[p.k]||[]; const ci=cs.find(i=>(S.colores[i].pids||[]).includes(p.id)); if(ci!=null&&p.x>=0&&p.y>=0&&p.x<w&&p.y<H) ptsK[p.k].push({x:p.x,y:p.y,ci,id:p.id}); });
+  const ID=new Int32Array(N);
+  for(let i=0;i<N;i++){ const k=K[i]; ID[i]= k===-1?-1 : k<0?-2 : deK[k].length===0?-3 : deK[k].length===1?deK[k][0] : -9; }
+  const pila=new Int32Array(N), marca=new Int32Array(N); let nc=0;
+  const riega=(A,ini,sello)=>{ // rellena la mancha conexa de ini; deja sus píxeles en pila[0..n)
+    const v=A[ini]; let n=0,cab=0; pila[n++]=ini; marca[ini]=sello;
+    while(cab<n){ const i=pila[cab++], x=i%w;
+      if(x>0&&marca[i-1]!==sello&&A[i-1]===v){marca[i-1]=sello;pila[n++]=i-1;}
+      if(x<w-1&&marca[i+1]!==sello&&A[i+1]===v){marca[i+1]=sello;pila[n++]=i+1;}
+      if(i>=w&&marca[i-w]!==sello&&A[i-w]===v){marca[i-w]=sello;pila[n++]=i-w;}
+      if(i<N-w&&marca[i+w]!==sello&&A[i+w]===v){marca[i+w]=sello;pila[n++]=i+w;} }
+    return n; };
+  // manchas cuyo color se partió porque sus puntos midieron distinto: se reparten por cercanía a los puntos
+  for(let i0=0;i0<N;i0++){ if(ID[i0]!==-9||marca[i0]>0) continue; const k=K[i0]; const n=riega(K,i0,++nc); const pts=ptsK[k];
+    if(!pts.length){ for(let j=0;j<n;j++) ID[pila[j]]=-3; continue; }
+    const dentro=pts.filter(p=>marca[p.y*w+p.x]===nc); const distintos=new Set(dentro.map(p=>p.ci));
+    if(distintos.size===1){ const ci=dentro[0].ci; for(let j=0;j<n;j++) ID[pila[j]]=ci; }
+    else { const uso= dentro.length? dentro : pts; let sx=0,sy=0; if(!dentro.length){ for(let j=0;j<n;j++){sx+=pila[j]%w; sy+=(pila[j]/w)|0;} sx/=n; sy/=n; }
+      for(let j=0;j<n;j++){ const i=pila[j], x=dentro.length?i%w:sx, y=dentro.length?(i/w)|0:sy; let b=uso[0],bd=Infinity; for(const p of uso){ const d=(p.x-x)**2+(p.y-y)**2; if(d<bd){bd=d;b=p;} } ID[i]=b.ci; } } }
+  // imagen: relleno, rayados y líneas
+  const img=new ImageData(w,H), d=img.data, lim=new Map(); let sin=0,fuera=0;
+  for(let i=0;i<N;i++){ const v=ID[i],o=i*4, x=i%w, y=(i/w)|0; let r,g,b;
+    if(v>=0){ [r,g,b]=S.colores[v].rgb; } else if(v===-2){ fuera++; r=g=b=((x+y)%9<2)?150:200; } else if(v===-3){ sin++; r=g=b=((x-y+9000)%9<2)?212:240; } else { r=g=b=255; }
+    d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=(opc&&!opc.relleno)?0:255; }
+  const bordes=[];
+  for(let y=0;y<H-1;y++)for(let x=0;x<w-1;x++){ const i=y*w+x; for(const j of [i+1,i+w]){ if(ID[i]===ID[j]) continue; const o=i*4;
+      if(K[i]===K[j]&&K[i]>=0&&ID[i]>=0&&ID[j]>=0){ const a=Math.min(ID[i],ID[j]),b2=Math.max(ID[i],ID[j]); lim.set(a+'|'+b2,[a,b2]); const t=((x+y)%10<5)?255:20; d[o]=d[o+1]=d[o+2]=t; }
+      else { d[o]=28;d[o+1]=26;d[o+2]=24; } if(opc) bordes.push(i); break; } }
+  if(opc&&opc.lineas!==false){ const g=opc.grosor||1, cl=opc.linea||[255,225,0]; const cuadro=(r,c)=>{ for(const i of bordes){ const x0=i%w,y0=(i/w)|0; for(let yy=Math.max(0,y0-r);yy<=Math.min(H-1,y0+r);yy++)for(let xx=Math.max(0,x0-r);xx<=Math.min(w-1,x0+r);xx++){ const o=(yy*w+xx)*4; d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255; } } }; cuadro(g+1,[0,0,0]); cuadro(g,cl); }
+  else if(opc&&!opc.relleno){ for(const i of bordes) d[i*4+3]=0; }
+  const E=(opc&&opc.E)||2, cv=document.createElement('canvas'); cv.width=w*E; cv.height=H*E; const cx=cv.getContext('2d');
+  const tmp=document.createElement('canvas'); tmp.width=w; tmp.height=H; tmp.getContext('2d').putImageData(img,0,0); cx.imageSmoothingEnabled=false; cx.drawImage(tmp,0,0,w*E,H*E);
+  // números: en el punto más interior de cada mancha, y repetidos en las manchas muy extensas
+  const todosPts=[].concat(...ptsK);
+  const dist=distBorde(ID,w,H); marca.fill(0); nc=0; const rot=[]; const usados=new Set();
+  for(let i0=0;i0<N;i0++){ if(ID[i0]<0||marca[i0]>0) continue; const n=riega(ID,i0,++nc); usados.add(ID[i0]);
+    let b=pila[0], bn=-1; for(let j=0;j<n;j++){ const i=pila[j]; let dv=dist[i]; if(dv<2.6) continue; const x=i%w,y=(i/w)|0; for(const q of todosPts){ const dq=Math.hypot(q.x-x,q.y-y); if(dq<22){ dv*=0.2+0.8*dq/22; break; } } if(dv>bn){bn=dv;b=i;} }
+    if(dist[b]<2.6) continue; const puestos=[b]; rot.push([b,dist[b],ID[i0]]);
+    if(n>14000){ const cand=[]; for(let j=0;j<n;j+=7){ const i=pila[j]; if(dist[i]>=Math.max(9,0.4*dist[b])) cand.push(i); } cand.sort((p,q)=>dist[q]-dist[p]);
+      for(const i of cand){ if(puestos.length>=6) break; const x=i%w,y=(i/w)|0; if(puestos.every(q=>Math.hypot(q%w-x,((q/w)|0)-y)>=200)){ puestos.push(i); rot.push([i,dist[i],ID[i0]]); } } } }
+  cx.textAlign='center'; cx.textBaseline='middle'; cx.lineJoin='round';
+  if(!opc||opc.numeros!==false) rot.sort((a,b)=>a[1]-b[1]).forEach(([i,dd,v])=>{ const t=idCorto(S.colores[v]); let fs=Math.max(9,Math.min(30,dd*1.35)); fs=Math.max(7.5,Math.min(fs,2.7*dd/(0.6*t.length)));
+    cx.font=`bold ${Math.round(fs*E)}px Roboto,"Segoe UI",system-ui,Arial,sans-serif`; const x=(i%w+0.5)*E, y=(((i/w)|0)+0.5)*E;
+    cx.lineWidth=Math.max(2,fs*E*0.24); cx.strokeStyle='#111'; cx.strokeText(t,x,y); cx.fillStyle='#fff'; cx.fillText(t,x,y); });
+  // puntos de medida del Nix: círculo con punto = la lectura elegida para ese color; aro pequeño = los demás puntos medidos
+  let marcas=0, elegidas=0;
+  if(!opc||opc.puntos!==false) ptsK.forEach(ps=>ps.forEach(p=>{ const c=S.colores[p.ci], eleg=c.prep===p.id, x=(p.x+0.5)*E, y=(p.y+0.5)*E, r=(eleg?6.4:4)*E; marcas++; if(eleg) elegidas++;
+    const aro=(rr,ancho,col)=>{ cx.beginPath(); cx.arc(x,y,rr,0,6.2832); cx.lineWidth=ancho; cx.strokeStyle=col; cx.stroke(); };
+    const VIVO=colorMarca().hex;
+    aro(r,(eleg?5.4:4.2)*E,'#000'); aro(r,(eleg?3:2.2)*E,VIVO);
+    if(eleg){ cx.beginPath(); cx.arc(x,y,3.3*E,0,6.2832); cx.fillStyle='#000'; cx.fill(); cx.beginPath(); cx.arc(x,y,2.1*E,0,6.2832); cx.fillStyle=VIVO; cx.fill(); }
+    if(opc&&opc.ids){ cx.font=`bold ${Math.round(11*E)}px Roboto,"Segoe UI",system-ui,Arial,sans-serif`; cx.textAlign='left'; cx.textBaseline='middle'; cx.lineWidth=3.2*E; cx.strokeStyle='#000'; cx.strokeText(p.id,x+r+3*E,y); cx.fillStyle=VIVO; cx.fillText(p.id,x+r+3*E,y); } }));
+  return {marcas,elegidas,cv,url:opc?null:cv.toDataURL('image/jpeg',0.87),w,h:H,usados:[...usados].map(i=>S.colores[i]),limites:[...lim.values()].map(([a,b])=>[S.colores[a],S.colores[b]]),sin:sin>N*0.002,fuera:fuera>N*0.002};
+}
+
+/* color de las marcas de medida: el vivo que más se aparta de los colores que salen en los mapas */
+const VIVOS=[{id:'amarillo',nombre:'amarillos',hex:'#ffe100',rgb:[255,225,0]},{id:'cian',nombre:'de color cian (azul turquesa)',hex:'#00e5ff',rgb:[0,229,255]},{id:'verde',nombre:'verdes',hex:'#5dff3a',rgb:[93,255,58]},
+  {id:'magenta',nombre:'de color magenta (rosa fucsia)',hex:'#ff2fd0',rgb:[255,47,208]},{id:'rojo',nombre:'rojos',hex:'#ff3b1f',rgb:[255,59,31]}];
+function colorMarca(){
+  const fijo=VIVOS.find(v=>v.id===S.marca); if(fijo) return fijo;
+  const fids=new Set(S.hojas.filter(h=>h.fid!=null&&h.puntos.length).map(h=>h.fid)); const cs=S.colores.filter(c=>fids.has(c.fid)); if(!cs.length) return VIVOS[0];
+  let mejor=VIVOS[0],bn=-1; for(const v of VIVOS){ const lab=rgbToLab65(...v.rgb); const ds=cs.map(c=>dE00(lab,labDe(c))).sort((a,b)=>a-b);
+    const nota=ds[0]+0.25*ds[Math.floor(ds.length*0.25)];   // manda el color más parecido; desempata el cuarto más cercano
+    v._cerca=ds[0]; if(nota>bn+0.5){bn=nota;mejor=v;} }
+  if(VIVOS[0]._cerca>=25) return VIVOS[0];   // el amarillo se queda mientras ningún color del mapa se le acerque
+  return mejor;
+}
+
+/* ---------- Guía de formas con la cámara ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const plural=(n,uno,varios)=>n+' '+(n===1?uno:varios);
+const S={colores:[],hojas:[],fuentes:[],unica:null,marca:'auto',_unica:false};
+function esUnica(){ return S._unica; }
+function labDe(c){ return c.LAB||c._lab||(c._lab=rgbToLab65(c.rgb[0],c.rgb[1],c.rgb[2])); }
+const LINEAS={amarillo:[255,225,0],cian:[0,229,255],verde:[93,255,58],magenta:[255,47,208],rojo:[255,59,31],blanco:[255,255,255]};
+const G={pts:null,sel:0,flujo:null,hay:false};
+const CLAVE='guia_formas_v1';
+const P0=()=>[[0.12,0.12],[0.88,0.12],[0.88,0.88],[0.12,0.88]];
+
+function celda(h){ const m=String(h.nombre).match(/(?:^|[^A-Za-z])([A-Ca-c])\s*([1-3])(?!\d)/); return m? {f:m[1].toUpperCase().charCodeAt(0)-65,c:+m[2]-1} : null; }
+function hojasUtiles(){ return S.hojas.filter(h=>h.fid!=null); }
+function abre(o){ if(!o||o.formato!=='mezclas-madre'||!Array.isArray(o.colores)) throw new Error('ese archivo no es un trabajo guardado de «Mezclas madre»');
+  S.colores=o.colores; S.hojas=Array.isArray(o.hojas)?o.hojas:[]; S.fuentes=o.fuentes||[]; S.marca=o.marca||'auto';
+  const unica= o.unica!=null? o.unica : S.fuentes.some(f=>f.tipo==='medido'); S._unica= unica&&S.colores.every(c=>c.pn!=null);
+  const hs=hojasUtiles(); if(!hs.length) throw new Error('el archivo no trae ninguna hoja de sección. Cárgalas en «Mezclas madre» («Hoja_blockin_….json» o la imagen simplificada) y vuelve a guardar el trabajo');
+  hs.sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre)));
+  $('ver').innerHTML=(hs.length>1?`<option value="todo">El cuadro entero (${hs.map(h=>esc(h.nombre)).join(', ')})</option>`:'')+hs.map(h=>`<option value="${h.id}">Solo la sección ${esc(h.nombre)}</option>`).join('');
+  CACHE.clear(); G.hay=true; $('opciones').hidden=false; $('panelCam').hidden=false; ajustaEsq(); construye();
+  return {n:hs.length,sinNum:unica&&!S._unica}; }
+function ajustaEsq(){ const una=$('ver').value!=='todo'; const h=una&&S.hojas.find(x=>String(x.id)===$('ver').value); const conCelda=h&&celda(h);
+  $('esq').disabled=!conCelda; if(!conCelda) $('esq').value= una?'seccion':'entero'; }
+
+/* ---- la capa: un lienzo transparente con contornos, números y puntos ---- */
+const CACHE=new Map();
+function capaHoja(h,grosor){ const o={E:1,relleno:$('cRelleno').checked,lineas:$('cLineas').checked,numeros:$('cNumeros').checked,puntos:$('cPuntos').checked,ids:$('cPuntos').checked,linea:LINEAS[$('cColor').value],grosor};
+  const k=h.id+'|'+JSON.stringify(o); if(!CACHE.has(k)) CACHE.set(k,mapaHoja(h,o).cv); return CACHE.get(k); }
+function construye(){ if(!G.hay) return; const capa=$('capa'), x=capa.getContext('2d'); const v=$('ver').value;
+  if(v!=='todo'){ const h=S.hojas.find(q=>String(q.id)===v); const c=celda(h);
+    if($('esq').value==='seccion'||!c){ const cv=capaHoja(h,1); capa.width=cv.width; capa.height=cv.height; x.clearRect(0,0,capa.width,capa.height); x.drawImage(cv,0,0); }
+    else { capa.width=2250; capa.height=1500; x.clearRect(0,0,2250,1500); x.drawImage(capaHoja(h,2),c.c*750,c.f*500,750,500); marco(x); } }
+  else { capa.width=2250; capa.height=1500; x.clearRect(0,0,2250,1500);
+    hojasUtiles().forEach(h=>{ const c=celda(h); if(c) x.drawImage(capaHoja(h,2),c.c*750,c.f*500,750,500); else x.drawImage(capaHoja(h,2),0,0,2250,1500); }); marco(x); }
+  coloca(); textoGuia(); }
+function marco(x){ const cl=LINEAS[$('cColor').value]; x.lineWidth=6; x.strokeStyle='#000'; x.strokeRect(3,3,2244,1494); x.lineWidth=3; x.strokeStyle=`rgb(${cl})`; x.strokeRect(3,3,2244,1494);
+  x.setLineDash([14,12]); x.lineWidth=2; x.beginPath(); for(const q of [750,1500]){ x.moveTo(q,0); x.lineTo(q,1500); } for(const q of [500,1000]){ x.moveTo(0,q); x.lineTo(2250,q); } x.stroke(); x.setLineDash([]); }
+
+/* ---- encaje: de las cuatro esquinas a la deformación de la capa ---- */
+function gauss(A,b){ const n=b.length, M=A.map((r,i)=>r.concat([b[i]]));
+  for(let i=0;i<n;i++){ let p=i; for(let k=i+1;k<n;k++) if(Math.abs(M[k][i])>Math.abs(M[p][i])) p=k; [M[i],M[p]]=[M[p],M[i]]; if(Math.abs(M[i][i])<1e-12) return null;
+    for(let k=i+1;k<n;k++){ const f=M[k][i]/M[i][i]; for(let j=i;j<=n;j++) M[k][j]-=f*M[i][j]; } }
+  const x=new Array(n).fill(0); for(let i=n-1;i>=0;i--){ let s=M[i][n]; for(let j=i+1;j<n;j++) s-=M[i][j]*x[j]; x[i]=s/M[i][i]; } return x; }
+function homografia(w,h,d){ const s=[[0,0],[w,0],[w,h],[0,h]], A=[], b=[];
+  for(let i=0;i<4;i++){ const [x,y]=s[i],[u,v]=d[i]; A.push([x,y,1,0,0,0,-u*x,-u*y]); b.push(u); A.push([0,0,0,x,y,1,-v*x,-v*y]); b.push(v); }
+  return gauss(A,b); }
+function coloca(){ const e=$('escena'); if(e.hidden) return; const W=e.clientWidth, H=e.clientHeight; if(!W||!H) return;
+  if(!G.pts) G.pts=P0();
+  const d=G.pts.map(p=>[p[0]*W,p[1]*H]); const capa=$('capa'); capa.style.width=capa.width+'px'; capa.style.height=capa.height+'px';
+  const m=homografia(capa.width,capa.height,d);
+  capa.style.transform= m? `matrix3d(${m[0]},${m[3]},0,${m[6]}, ${m[1]},${m[4]},0,${m[7]}, 0,0,1,0, ${m[2]},${m[5]},0,1)` : 'none';
+  document.querySelectorAll('.asa').forEach(a=>{ const i=+a.dataset.i; a.style.left=d[i][0]+'px'; a.style.top=d[i][1]+'px'; a.classList.toggle('sel',i===G.sel); });
+  $('cual').textContent=G.sel+1; }
+function guarda(){ try{ localStorage.setItem(CLAVE,JSON.stringify({pts:G.pts,opac:$('opac').value,color:$('cColor').value})); }catch(e){} }
+function textoGuia(){ const g=$('guia'); if($('escena').hidden){ g.hidden=true; return; } g.hidden=false;
+  const v=$('ver').value, h=v!=='todo'&&S.hojas.find(q=>String(q.id)===v), sec=h&&$('esq').value==='seccion';
+  g.textContent='Arrastra los cuatro círculos hasta las cuatro esquinas '+(sec? `de la sección ${h.nombre} (la pieza del póster, o ese tercio del lienzo)` : 'del cuadro entero (lienzo o póster)')+'. La guía se deforma para encajar entre ellas.'; }
+
+/* ---- cámara y foto ---- */
+function para(){ if(G.flujo){ G.flujo.getTracks().forEach(t=>t.stop()); G.flujo=null; } $('video').hidden=true; $('congelar').hidden=true; }
+function muestraEscena(){ $('escena').hidden=false; $('mandos').hidden=false; textoGuia(); requestAnimationFrame(coloca); }
+async function enVivo(){ const m=$('estadoCam'); m.textContent=''; m.className='estado';
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){ m.textContent='Este navegador no deja usar la cámara en directo desde aquí. Usa «Hacer una foto», o abre la página desde su dirección de internet en Chrome.'; m.className='estado err'; return; }
+  try{ para(); G.flujo=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    const v=$('video'); v.srcObject=G.flujo; $('foto').hidden=true; v.hidden=false; await v.play(); $('congelar').hidden=false; $('congelar').textContent='Congelar'; muestraEscena(); }
+  catch(e){ m.textContent= e&&e.name==='NotAllowedError'? 'No has dado permiso para usar la cámara. Pulsa el candado de la barra de direcciones, permite la cámara y vuelve a pulsar «Cámara en directo».' : 'No he podido abrir la cámara en directo ('+(e&&e.message||e)+'). Puedes usar «Hacer una foto».'; m.className='estado err'; } }
+function ponFoto(f){ if(!f) return; para(); const im=$('foto'); im.onload=()=>{ im.hidden=false; muestraEscena(); }; im.onerror=()=>{ $('estadoCam').textContent='No he podido abrir esa imagen.'; $('estadoCam').className='estado err'; }; im.src=URL.createObjectURL(f); }
+
+function inicia(){
+  try{ const s=JSON.parse(localStorage.getItem(CLAVE)||'null'); if(s){ if(Array.isArray(s.pts)&&s.pts.length===4) G.pts=s.pts; if(s.opac) $('opac').value=s.opac; if(s.color&&LINEAS[s.color]) $('cColor').value=s.color; } }catch(e){}
+  $('proy').onchange=async e=>{ const f=e.target.files[0], m=$('estadoProy'); if(!f) return;
+    try{ const r=abre(JSON.parse(await f.text())); m.textContent=plural(r.n,'sección cargada','secciones cargadas')+'.'+(r.sinNum?' Este archivo se guardó con una versión anterior de «Mezclas madre» y no trae la numeración del PDF: los números serán los de cada sección. Vuelve a guardarlo con la versión nueva para verlos igual que en el PDF.':''); m.className='estado ok'; }
+    catch(err){ m.textContent='No he podido abrirlo: '+err.message; m.className='estado err'; } };
+  $('ver').onchange=()=>{ ajustaEsq(); construye(); }; $('esq').onchange=construye;
+  ['cLineas','cRelleno','cNumeros','cPuntos','cColor'].forEach(id=>$(id).onchange=()=>{ construye(); guarda(); });
+  $('vivo').onclick=enVivo;
+  $('congelar').onclick=()=>{ const v=$('video'); if(v.paused){ v.play(); $('congelar').textContent='Congelar'; } else { v.pause(); $('congelar').textContent='Seguir en directo'; } };
+  $('camara').onchange=e=>{ ponFoto(e.target.files[0]); e.target.value=''; }; $('galeria').onchange=e=>{ ponFoto(e.target.files[0]); e.target.value=''; };
+  $('video').addEventListener('loadedmetadata',()=>requestAnimationFrame(coloca)); $('video').addEventListener('resize',()=>requestAnimationFrame(coloca));
+  window.addEventListener('resize',()=>requestAnimationFrame(coloca));
+  const opac=()=>{ $('capa').style.opacity= $('mostrar').checked? (+$('opac').value/100) : 0; }; $('opac').oninput=()=>{ opac(); guarda(); }; $('mostrar').onchange=opac; opac();
+  $('grises').onchange=()=>{ const f=$('grises').checked?'grayscale(1)':'none'; $('video').style.filter=f; $('foto').style.filter=f; };
+  $('asas').onchange=()=>document.querySelectorAll('.asa').forEach(a=>a.style.display=$('asas').checked?'':'none');
+  $('reinicia').onclick=()=>{ G.pts=P0(); coloca(); guarda(); };
+  document.querySelectorAll('.flechas button').forEach(b=>b.onclick=()=>{ const [dx,dy]=b.dataset.f.split(',').map(Number), e=$('escena'); G.pts[G.sel][0]+=dx/e.clientWidth; G.pts[G.sel][1]+=dy/e.clientHeight; coloca(); guarda(); });
+  document.querySelectorAll('.asa').forEach(a=>{ let ini=null;
+    a.addEventListener('pointerdown',ev=>{ ev.preventDefault(); a.setPointerCapture(ev.pointerId); G.sel=+a.dataset.i; const p=G.pts[G.sel]; ini={x:ev.clientX,y:ev.clientY,px:p[0],py:p[1]}; coloca(); });
+    a.addEventListener('pointermove',ev=>{ if(!ini) return; const e=$('escena'); G.pts[G.sel]=[Math.max(-0.2,Math.min(1.2,ini.px+(ev.clientX-ini.x)/e.clientWidth)),Math.max(-0.2,Math.min(1.2,ini.py+(ev.clientY-ini.y)/e.clientHeight))]; coloca(); });
+    const fin=()=>{ if(ini){ ini=null; guarda(); } }; a.addEventListener('pointerup',fin); a.addEventListener('pointercancel',fin); });
+}
+inicia();
+
+</script>
+</body>
+</html>
