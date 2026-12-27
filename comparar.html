@@ -97,7 +97,7 @@
 <body>
 <div class="marco">
   <header>
-    <div class="eyebrow">Montcau · tableta · comparar mezcla v2 (prueba)</div>
+    <div class="eyebrow">Montcau · tableta · comparar mezcla v3 (prueba)</div>
     <h1>Comparar una mezcla con su color objetivo</h1>
     <p>Para los colores que no caen en una ficha del libro. Fotografía tu mezcla rodeada de las fichas vecinas: como sé qué notación tiene cada ficha y veo cómo ha salido en la foto, calculo cómo se vería ahí el color objetivo y te digo cuánto se aparta tu mezcla en valor, croma y tono. Es una segunda opinión: la tira de acetato contra el póster sigue mandando.</p>
   </header>
@@ -427,7 +427,7 @@ const css=rgb=>`rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
 const E={obj:null,nombre:'',refs:[],mez:{pos:null,cam:null},act:0,img:null,res:null,proy:null,hist:[]};
 const CLAVE='comparar_mezcla_v1';
 
-function ponObjetivo(c,nombre){ E.obj={h:c.neutro?NaN:c.h,V:c.V,C:c.neutro?0:c.C,neutro:!!c.neutro}; E.nombre=nombre||'';
+function ponObjetivo(c,nombre){ E.corr=c.corr||null; E.prev=null; E.ult=null; E.obj={h:c.neutro?NaN:c.h,V:c.V,C:c.neutro?0:c.C,neutro:!!c.neutro}; E.nombre=nombre||'';
   E.refs=fichasRef(E.obj,false).map(nuevaRef); limpiaToques(); pinta(); }
 function nuevaRef(f){ return {txt:f.txt,h:f.h,V:f.V,C:f.C,lab:munsellToLab65(f.h,f.V,f.C),rgb:munsellToSRGB(f.h,f.V,f.C),pos:null,cam:null}; }
 function limpiaToques(){ E.refs.forEach(r=>{r.pos=null;r.cam=null;}); E.mez={pos:null,cam:null}; E.act=0; E.res=null; }
@@ -454,7 +454,7 @@ async function cargaFoto(file){ if(!file) return; const av=$('avisos'); av.textC
     const c=document.createElement('canvas'); c.width=Math.round(w0*k); c.height=Math.round(h0*k);
     const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(bmp,0,0,c.width,c.height); E.img=c; E.ctx=x;
     const v=$('vista'); const igual=v.width===c.width&&v.height===c.height&&!v.hidden; v.width=c.width; v.height=c.height; v.hidden=false;
-    if($('mantener').checked&&igual&&items().some(it=>it.pos)){ remuestrea(); pinta(); } else { limpiaToques(); pinta(); } v.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+    if($('mantener').checked&&igual&&items().some(it=>it.pos)){ E.prev=E.ult; E.ult=null; remuestrea(); pinta(); } else { E.prev=null; E.ult=null; limpiaToques(); pinta(); } v.scrollIntoView({behavior:'smooth',block:'nearest'}); }
   catch(e){ av.textContent='No he podido abrir la foto: '+e.message; av.className='estado err'; } }
 function radioPx(){ return Math.max(3,Math.round(+$('radio').value*E.img.width/2200)); }
 function muestra(px,py){ // píxel real más cercano al centro (mediana) del círculo: nunca una media
@@ -484,15 +484,44 @@ function dibuja(){ if(!E.img) return; const v=$('vista'), x=v.getContext('2d'); 
 
 /* ---- resultado ---- */
 function fiabilidad(e){ return e==null? null : e<1? 'buena' : e<2? 'aceptable' : 'baja'; }
-function frases(d,obj,mez){ const f=[], corr=[];
+const cuanto=(x,a,b)=> x<a? 'una punta' : x<b? 'un poco' : 'bastante';
+function frases(d,obj,mez){ const f=[], pasos=[], K=E.corr||{};
   const aV=Math.abs(d.dV), aC=Math.abs(d.dC);
-  if(aV<0.1) f.push('<b>Valor:</b> igual (diferencia menor de 0,1).'); else { f.push(`<b>Valor:</b> tu mezcla está <b>${com(aV)} más ${d.dV>0?'clara':'oscura'}</b>.`); corr.push(`${d.dV>0?'oscurecerla':'aclararla'} ${com(aV)} de valor`); }
-  if(aC<0.15) f.push('<b>Croma:</b> igual (diferencia menor de 0,15).'); else { f.push(`<b>Croma:</b> tu mezcla tiene <b>${com(aC)} ${d.dC>0?'más croma (más viva)':'menos croma (más gris)'}</b>.`); corr.push(`${d.dC>0?'agrisarla':'avivarla'} ${com(aC)} de croma`); }
-  if(d.dH==null) f.push('<b>Tono:</b> sin dato, porque uno de los dos colores es prácticamente gris.');
-  else { const aH=Math.abs(d.dH), v=vecinos(obj.h), hacia=d.dH>0?v.mas:v.menos, contra=d.dH>0?v.menos:v.mas, bajo=Math.min(obj.C,mez.C)<1.5;
-    if(aH<0.5) f.push('<b>Tono:</b> igual (diferencia menor de medio paso).'); else { f.push(`<b>Tono:</b> tu mezcla está <b>${com(aH)} ${aH<1.05&&aH>0.95?'paso':'pasos'} hacia el ${FAM_NOMBRE[hacia]} (${hacia})</b>.`); corr.push(`llevar el tono ${com(aH)} ${aH<1.05&&aH>0.95?'paso':'pasos'} hacia el ${FAM_NOMBRE[contra]} (${contra})`); }
+  if(aV<0.1) f.push('<b>Valor:</b> igual (diferencia menor de 0,1).');
+  else { f.push(`<b>Valor:</b> tu mezcla está <b>${com(aV)} más ${d.dV>0?'clara':'oscura'}</b>.`);
+    pasos.push({p:aV*8,t: d.dV>0? `<b>Oscurécela ${com(aV)} de valor:</b> añade ${cuanto(aV,0.25,0.6)} de <b>${esc(K.oscuro||'la mezcla madre sin blanco, o del oscuro con que la hiciste')}</b>.`
+      : `<b>Aclárala ${com(aV)} de valor:</b> añade ${cuanto(aV,0.25,0.6)} de <b>${esc(K.claro||'blanco')}</b>. El blanco además agrisa y enfría: vuelve a mirar el croma después.`}); }
+  if(aC<0.15) f.push('<b>Croma:</b> igual (diferencia menor de 0,15).');
+  else { f.push(`<b>Croma:</b> tu mezcla tiene <b>${com(aC)} ${d.dC>0?'más croma (más viva)':'menos croma (más gris)'}</b>.`);
+    pasos.push({p:aC*5,t: d.dC>0? `<b>Agrísala ${com(aC)} de croma:</b> añade ${cuanto(aC,0.4,1)} de <b>${esc(K.menos||'gris neutro de su mismo valor')}</b>.${K.menos&&/negro/i.test(K.menos)?' El negro también oscurece: vuelve a mirar el valor después.':''}`
+      : `<b>Avívala ${com(aC)} de croma:</b> añade ${cuanto(aC,0.4,1)} de <b>${esc(K.mas||(obj.neutro?'nada: el objetivo es un gris neutro':'el color de la madre, o del tubo que le da el tono'))}</b>.`}); }
+  if(obj.neutro||!isFinite(obj.h)){ if(mez.C>=0.5&&isFinite(mez.h)){ const fam=FAM[Math.floor((norm100(mez.h)-1e-9)/10)%10], frio=mez.h>=45&&mez.h<=90;
+      f.push(`<b>Tono:</b> el objetivo es un gris neutro y tu mezcla tira al ${FAM_NOMBRE[fam]} (${fam}).`);
+      pasos.push({p:mez.C*5,t:`<b>Neutralízala:</b> añade una punta de <b>${esc(frio&&K.calido? K.calido : 'un color del lado opuesto al '+FAM_NOMBRE[fam])}</b>, hasta que el gris no tire a ningún lado.`}); }
+    else f.push('<b>Tono:</b> sin tono, como pide el objetivo.'); }
+  else if(d.dH==null) f.push('<b>Tono:</b> sin dato, porque tu mezcla es prácticamente gris. Corrige antes el croma.');
+  else { const aH=Math.abs(d.dH), v=vecinos(obj.h), hacia=d.dH>0?v.mas:v.menos, contra=d.dH>0?v.menos:v.mas, bajo=Math.min(obj.C,mez.C)<1.5, ps=aH<1.05&&aH>0.95?'paso':'pasos';
+    if(aH<0.5) f.push('<b>Tono:</b> igual (diferencia menor de medio paso).');
+    else { f.push(`<b>Tono:</b> tu mezcla está <b>${com(aH)} ${ps} hacia el ${FAM_NOMBRE[hacia]} (${hacia})</b>.`);
+      const tubo= d.dH>0? K.bajo : K.alto;
+      pasos.push({p:aH*Math.min(obj.C,mez.C)*0.35,t:`<b>Lleva el tono ${com(aH)} ${ps} hacia el ${FAM_NOMBRE[contra]} (${contra}):</b> añade ${cuanto(aH,1.5,3)} de <b>${esc(tubo||'un color más '+(contra==='R'?'rojo':contra==='Y'?'amarillo':FAM_NOMBRE[contra]))}</b>.${tubo?'':' El documento de mezclas no tiene asignado un tubo para ese lado en esta familia.'}`}); }
     if(bajo) f.push('<span style="color:var(--aviso)">Con tan poco croma, el dato del tono es el menos fiable de los tres: tómalo como una indicación.</span>'); }
-  return {f,corr}; }
+  pasos.sort((a,b)=>b.p-a.p);
+  return {f,corr:pasos.map(x=>x.t)}; }
+/* regla de tres con la foto anterior: cuánto se movió la mezcla con lo último que añadiste y cuánto falta */
+const veces=r=> r<0.2? 'solo una punta más, menos de la cuarta parte' : r<0.4? 'más o menos un tercio' : r<0.65? 'más o menos la mitad' : r<0.85? 'unas tres cuartas partes' : r<1.25? 'otro tanto' : r<1.75? 'una vez y media' : r<2.5? 'el doble' : `unas ${Math.round(r)} veces`;
+function avance(prev,ahora,obj){ const out=[];
+  const uno=(nombre,antes,act,meta,min,tol,sube,baja,dec)=>{ const mov=act-antes, falta=meta-act, faltaba=meta-antes; if(Math.abs(mov)<min) return;
+    const dir= mov>0? sube : baja;
+    if(Math.abs(falta)<tol){ out.push(`<b>${nombre}:</b> ${dir} ${com(Math.abs(mov),dec)} y ya está en su sitio.`); return; }
+    if(Math.sign(mov)===Math.sign(falta)) out.push(`<b>${nombre}:</b> ${dir} ${com(Math.abs(mov),dec)} y faltan ${com(Math.abs(falta),dec)}. De lo último que añadiste, pon ahora <b>${veces(Math.abs(falta/mov))}</b>.`);
+    else if(Math.sign(mov)===Math.sign(faltaba)) out.push(`<b>${nombre}:</b> ${dir} ${com(Math.abs(mov),dec)} y te has pasado ${com(Math.abs(falta),dec)}. Vuelve atrás con ${veces(Math.abs(falta/mov))} de lo contrario.`);
+    else out.push(`<b>${nombre}:</b> ${dir} ${com(Math.abs(mov),dec)}, en sentido contrario al que hacía falta.`); };
+  uno('Valor',prev.V,ahora.V,obj.V,0.08,0.1,'ha subido','ha bajado',1);
+  uno('Croma',prev.C,ahora.C,obj.C,0.12,0.15,'ha subido','ha bajado',1);
+  if(isFinite(obj.h)&&isFinite(prev.h)&&isFinite(ahora.h)&&Math.min(prev.C,ahora.C)>=0.5){ const dif=(a,b)=>{ let x=a-b; if(x>50) x-=100; if(x<-50) x+=100; return x; }; const v=vecinos(obj.h);
+    uno('Tono',0,dif(ahora.h,prev.h),dif(obj.h,prev.h),Math.max(0.5,1.6/Math.min(prev.C,ahora.C)),0.5,`se ha movido hacia el ${FAM_NOMBRE[v.mas]}`,`se ha movido hacia el ${FAM_NOMBRE[v.menos]}`,1); }
+  return out; }
 function calcula(){ const pr=$('panelRes'), listas=E.refs.filter(r=>r.cam), av=[];
   items().forEach(it=>{ if(!it.pos) return; const n=it===E.mez?'la mezcla':'la ficha '+it.txt;
     if(it.quemado) av.push(`En ${n} la foto está quemada (demasiado clara): repite la foto con menos luz o exposición.`);
@@ -503,7 +532,7 @@ function calcula(){ const pr=$('panelRes'), listas=E.refs.filter(r=>r.cam), av=[
   const est=estima(listas,E.mez.cam), m=labToMunsell(est[0],est[1],est[2],'D65',false), mraw={h:m.h,V:m.V,C:m.C,neutro:m.neutro};
   const labO=munsellToLab65(E.obj.h,E.obj.V,E.obj.C), de=dE00(est,labO), d=desvio(E.obj,mraw);
   const loo=comprueba(listas), err=loo? loo.reduce((a,b)=>a+b,0)/loo.length : null, fia=fiabilidad(err);
-  const {f,corr}=frases(d,E.obj,mraw);
+  const {f,corr}=frases(d,E.obj,mraw); const avz= E.prev? avance(E.prev,mraw,E.obj) : []; E.ult={h:mraw.h,V:mraw.V,C:mraw.C};
   const ver= de<1? 'Prácticamente igual' : de<2? 'Muy cerca' : de<4? 'Cerca, pero se nota' : 'Lejos';
   const ah=new Date(), dd=n=>String(n).padStart(2,'0'); E.res={fecha:`${ah.getFullYear()}-${dd(ah.getMonth()+1)}-${dd(ah.getDate())}T${dd(ah.getHours())}:${dd(ah.getMinutes())}`,nombre:E.nombre,obj:notacion(E.obj),mez:notacion(mraw),dV:d.dV,dC:d.dC,dH:d.dH,dE:de,err,fichas:listas.map(r=>r.txt).join(' · '),nix:''};
   const rO=labToSRGB(labO[0],labO[1],labO[2],WP.D65), rM=labToSRGB(est[0],est[1],est[2],WP.D65), tinta=L=>L>55?'#111':'#fff';
@@ -512,7 +541,9 @@ function calcula(){ const pr=$('panelRes'), listas=E.refs.filter(r=>r.cam), av=[
     <div class="par"><div style="background:${css(rO)};color:${tinta(labO[0])}">OBJETIVO</div><div style="background:${css(rM)};color:${tinta(est[0])}">TU MEZCLA</div></div>
     <div class="res">Objetivo: <b class="mono">${esc(notacion(E.obj))}</b> · Tu mezcla, según la foto: <b class="mono">${esc(notacion(mraw))}</b></div>
     ${f.map(t=>`<div class="res">${t}</div>`).join('')}
-    <div class="res" style="margin-top:10px">${corr.length? '<b>Para llegar al objetivo:</b> '+corr.join('; ')+'.' : '<b>No hace falta corregir nada</b>, según la foto.'}</div>
+    ${corr.length? `<div class="res" style="margin-top:12px"><b>Cómo corregirla</b>, de lo que más pesa a lo que menos:</div><ol style="margin:4px 0 0 22px;font-size:15px;line-height:1.5">${corr.map(t=>`<li>${t}</li>`).join('')}</ol>
+      <div class="ayuda" style="font-size:13px">Corrige una sola cosa cada vez, la primera de la lista, y repite la foto: cada añadido mueve también lo demás. Las cantidades («una punta», «un poco», «bastante») son solo orientativas${E.corr?'; los colores salen de la receta de '+esc(E.corr.fam)+' en tu documento de mezclas':'. Abre el archivo de trabajo de «Mezclas madre» y elige el color por su número para que te diga con qué tubo o con qué madre corregir'}.</div>` : '<div class="res" style="margin-top:10px"><b>No hace falta corregir nada</b>, según la foto.</div>'}
+    ${avz.length? `<div class="res" style="margin-top:12px;padding:10px 12px;background:var(--acento-suave);border-radius:8px"><b>Desde la foto anterior</b><br>${avz.join('<br>')}<br><span style="font-size:12.5px;color:var(--tinta-suave)">Vale si entre las dos fotos añadiste una sola cosa. Es una regla de tres: la pintura no responde del todo en proporción, así que quédate corto y vuelve a mirar.</span></div>` : ''}
     <div class="ayuda" style="margin-top:12px;font-size:13px">${err==null? 'Fiabilidad de la foto: sin comprobar (hacen falta tres fichas o más).' : `Fiabilidad de la foto: <b>${fia}</b>. He calculado cada ficha a partir de las demás y el error medio ha sido de ${com(err)} (ΔE00). ${fia==='baja'?'Con un error así no te fíes del resultado: repite la foto sin brillos, con las fichas más juntas y luz pareja.':'Es una prueba exigente, porque obliga a calcular hacia fuera; el color objetivo queda dentro de las fichas y suele salir mejor.'}`} Los dos cuadros de color son orientativos: dependen de la pantalla.</div>`;
 }
 

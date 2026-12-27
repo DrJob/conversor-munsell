@@ -796,7 +796,15 @@ function pintaMapas(){ const w=$('mapas'); const hs=S.hojas.filter(h=>h.fid!=nul
 function pinta(){ pintaFuentes(); pintaFamilias(); pintaHab(); pintaMapas(); $('unica').checked=esUnica(); $('marca').value=S.marca; $('marcaAuto').textContent='Automático (ahora: '+colorMarca().id+')'; $('blanco').innerHTML=opcionesComp(String(S.blanco),null,false,false); $('negro').innerHTML=opcionesComp(String(S.negro),null,false,false); }
 
 function guardaLocal(){ const p=proyecto(); try{ localStorage.setItem('mezclas_madre_v1',JSON.stringify(p)); }catch(e){ try{ p.hojas=[]; localStorage.setItem('mezclas_madre_v1',JSON.stringify(p)); }catch(e2){} } }
-function proyecto(){ return {formato:'mezclas-madre',version:1,titulo:$('titulo').value,autor:$('autor').value,fuentes:S.fuentes,colores:S.colores.map(c=>({...c,u:undefined,_lab:undefined})),blanco:S.blanco,negro:S.negro,ancho:S.ancho,ajuste:S.ajuste,cortes:S.cortes,ed:S.ed,hab:S.hab,hojas:S.hojas,unica:S.unica,marca:S.marca}; }
+/* con qué se corrige cada color (para la página «Comparar»): sale de la receta de su familia */
+function correctores(){ const m={}; const nom=x=>{ const q=comp(x); return q? (q.madre?q.txt:min(q.txt)) : null; };
+  FAMS.forEach(f=>{ const esN=f.tipo==='neutros', gris=!esN&&f.r.comps[0]==='G';
+    const b= esN? {fam:'Neutros',claro:nom(S.blanco),oscuro:nom(f.r.comps[0])||nom(S.negro),mas:null,menos:null,bajo:null,alto:null,calido:nom(f.r.mas)}
+      : gris? {fam:f.nombre,claro:nom(S.blanco),oscuro:'un gris neutro más oscuro',mas:nom(f.r.comps[1]),menos:'gris neutro de su mismo valor',bajo:null,alto:null}
+      : {fam:rotulo(f)+' · '+f.nombre,claro:nom(S.blanco),oscuro:(f.k?'Madre '+f.k:'la madre')+' sin blanco',mas:nom(f.r.mas),menos:f.r.menos==='G'?'gris neutro de su mismo valor':nom(f.r.menos),bajo:nom(f.r.bajo),alto:nom(f.r.alto)};
+    f.cols.forEach(c=>{ m[c.id]=b; }); });
+  return m; }
+function proyecto(){ const cr=correctores(); return {formato:'mezclas-madre',version:1,titulo:$('titulo').value,autor:$('autor').value,fuentes:S.fuentes,colores:S.colores.map(c=>({...c,u:undefined,_lab:undefined,corr:cr[c.id]})),blanco:S.blanco,negro:S.negro,ancho:S.ancho,ajuste:S.ajuste,cortes:S.cortes,ed:S.ed,hab:S.hab,hojas:S.hojas,unica:S.unica,marca:S.marca}; }
 function abreProyecto(o){ if(!o||o.formato!=='mezclas-madre') throw new Error('ese archivo no es un proyecto de mezclas madre');
   Object.assign(S,{fuentes:o.fuentes||[],colores:o.colores||[],blanco:o.blanco||4,negro:o.negro||89,ancho:o.ancho||10,hab:Array.isArray(o.hab)?o.hab:HAB0.slice(),hojas:Array.isArray(o.hojas)?o.hojas:[],unica:o.unica==null?null:!!o.unica,marca:o.marca||'auto',ajuste:o.ajuste!==false,cortes:o.cortes||null,ed:o.ed||{}});
   sigFuente=Math.max(0,...S.fuentes.map(f=>f.id))+1; sigHoja=Math.max(0,...S.hojas.map(h=>h.id))+1; $('titulo').value=o.titulo||''; $('autor').value=o.autor||''; $('ancho').value=S.ancho; $('ajuste').checked=S.ajuste; recalcula(); }
@@ -896,7 +904,7 @@ function distBorde(A,w,h){ // distancia (px) al píxel más cercano de otro colo
 }
 function idCorto(c){ if(esUnica()) return String(c.pn);
   const partido=c.pids&&S.colores.some(o=>o!==c&&o.fid===c.fid&&o.num===c.num); return partido? c.pids.join('·') : String(c.num); }
-function mapaHoja(h){
+function mapaHoja(h,opc){ opc=opc||null;
   const w=h.w,H=h.h,N=w*H,K=rleA(h);
   const porNum=new Map(); S.colores.forEach((c,i)=>{ if(c.fid!==h.fid) return; if(!porNum.has(c.num)) porNum.set(c.num,[]); porNum.get(c.num).push(i); });
   const deK=h.cols.map(hc=>porNum.get(hc.num)||[]);
@@ -923,11 +931,14 @@ function mapaHoja(h){
   const img=new ImageData(w,H), d=img.data, lim=new Map(); let sin=0,fuera=0;
   for(let i=0;i<N;i++){ const v=ID[i],o=i*4, x=i%w, y=(i/w)|0; let r,g,b;
     if(v>=0){ [r,g,b]=S.colores[v].rgb; } else if(v===-2){ fuera++; r=g=b=((x+y)%9<2)?150:200; } else if(v===-3){ sin++; r=g=b=((x-y+9000)%9<2)?212:240; } else { r=g=b=255; }
-    d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=255; }
+    d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=(opc&&!opc.relleno)?0:255; }
+  const bordes=[];
   for(let y=0;y<H-1;y++)for(let x=0;x<w-1;x++){ const i=y*w+x; for(const j of [i+1,i+w]){ if(ID[i]===ID[j]) continue; const o=i*4;
       if(K[i]===K[j]&&K[i]>=0&&ID[i]>=0&&ID[j]>=0){ const a=Math.min(ID[i],ID[j]),b2=Math.max(ID[i],ID[j]); lim.set(a+'|'+b2,[a,b2]); const t=((x+y)%10<5)?255:20; d[o]=d[o+1]=d[o+2]=t; }
-      else { d[o]=28;d[o+1]=26;d[o+2]=24; } break; } }
-  const E=2, cv=document.createElement('canvas'); cv.width=w*E; cv.height=H*E; const cx=cv.getContext('2d');
+      else { d[o]=28;d[o+1]=26;d[o+2]=24; } if(opc) bordes.push(i); break; } }
+  if(opc&&opc.lineas!==false){ const g=opc.grosor||1, cl=opc.linea||[255,225,0]; const cuadro=(r,c)=>{ for(const i of bordes){ const x0=i%w,y0=(i/w)|0; for(let yy=Math.max(0,y0-r);yy<=Math.min(H-1,y0+r);yy++)for(let xx=Math.max(0,x0-r);xx<=Math.min(w-1,x0+r);xx++){ const o=(yy*w+xx)*4; d[o]=c[0];d[o+1]=c[1];d[o+2]=c[2];d[o+3]=255; } } }; cuadro(g+1,[0,0,0]); cuadro(g,cl); }
+  else if(opc&&!opc.relleno){ for(const i of bordes) d[i*4+3]=0; }
+  const E=(opc&&opc.E)||2, cv=document.createElement('canvas'); cv.width=w*E; cv.height=H*E; const cx=cv.getContext('2d');
   const tmp=document.createElement('canvas'); tmp.width=w; tmp.height=H; tmp.getContext('2d').putImageData(img,0,0); cx.imageSmoothingEnabled=false; cx.drawImage(tmp,0,0,w*E,H*E);
   // números: en el punto más interior de cada mancha, y repetidos en las manchas muy extensas
   const todosPts=[].concat(...ptsK);
@@ -938,17 +949,18 @@ function mapaHoja(h){
     if(n>14000){ const cand=[]; for(let j=0;j<n;j+=7){ const i=pila[j]; if(dist[i]>=Math.max(9,0.4*dist[b])) cand.push(i); } cand.sort((p,q)=>dist[q]-dist[p]);
       for(const i of cand){ if(puestos.length>=6) break; const x=i%w,y=(i/w)|0; if(puestos.every(q=>Math.hypot(q%w-x,((q/w)|0)-y)>=200)){ puestos.push(i); rot.push([i,dist[i],ID[i0]]); } } } }
   cx.textAlign='center'; cx.textBaseline='middle'; cx.lineJoin='round';
-  rot.sort((a,b)=>a[1]-b[1]).forEach(([i,dd,v])=>{ const t=idCorto(S.colores[v]); let fs=Math.max(9,Math.min(30,dd*1.35)); fs=Math.max(7.5,Math.min(fs,2.7*dd/(0.6*t.length)));
+  if(!opc||opc.numeros!==false) rot.sort((a,b)=>a[1]-b[1]).forEach(([i,dd,v])=>{ const t=idCorto(S.colores[v]); let fs=Math.max(9,Math.min(30,dd*1.35)); fs=Math.max(7.5,Math.min(fs,2.7*dd/(0.6*t.length)));
     cx.font=`bold ${Math.round(fs*E)}px Roboto,"Segoe UI",system-ui,Arial,sans-serif`; const x=(i%w+0.5)*E, y=(((i/w)|0)+0.5)*E;
     cx.lineWidth=Math.max(2,fs*E*0.24); cx.strokeStyle='#111'; cx.strokeText(t,x,y); cx.fillStyle='#fff'; cx.fillText(t,x,y); });
   // puntos de medida del Nix: círculo con punto = la lectura elegida para ese color; aro pequeño = los demás puntos medidos
   let marcas=0, elegidas=0;
-  ptsK.forEach(ps=>ps.forEach(p=>{ const c=S.colores[p.ci], eleg=c.prep===p.id, x=(p.x+0.5)*E, y=(p.y+0.5)*E, r=(eleg?6.4:4)*E; marcas++; if(eleg) elegidas++;
+  if(!opc||opc.puntos!==false) ptsK.forEach(ps=>ps.forEach(p=>{ const c=S.colores[p.ci], eleg=c.prep===p.id, x=(p.x+0.5)*E, y=(p.y+0.5)*E, r=(eleg?6.4:4)*E; marcas++; if(eleg) elegidas++;
     const aro=(rr,ancho,col)=>{ cx.beginPath(); cx.arc(x,y,rr,0,6.2832); cx.lineWidth=ancho; cx.strokeStyle=col; cx.stroke(); };
     const VIVO=colorMarca().hex;
     aro(r,(eleg?5.4:4.2)*E,'#000'); aro(r,(eleg?3:2.2)*E,VIVO);
-    if(eleg){ cx.beginPath(); cx.arc(x,y,3.3*E,0,6.2832); cx.fillStyle='#000'; cx.fill(); cx.beginPath(); cx.arc(x,y,2.1*E,0,6.2832); cx.fillStyle=VIVO; cx.fill(); } }));
-  return {marcas,elegidas,url:cv.toDataURL('image/jpeg',0.87),w,h:H,usados:[...usados].map(i=>S.colores[i]),limites:[...lim.values()].map(([a,b])=>[S.colores[a],S.colores[b]]),sin:sin>N*0.002,fuera:fuera>N*0.002};
+    if(eleg){ cx.beginPath(); cx.arc(x,y,3.3*E,0,6.2832); cx.fillStyle='#000'; cx.fill(); cx.beginPath(); cx.arc(x,y,2.1*E,0,6.2832); cx.fillStyle=VIVO; cx.fill(); }
+    if(opc&&opc.ids){ cx.font=`bold ${Math.round(11*E)}px Roboto,"Segoe UI",system-ui,Arial,sans-serif`; cx.textAlign='left'; cx.textBaseline='middle'; cx.lineWidth=3.2*E; cx.strokeStyle='#000'; cx.strokeText(p.id,x+r+3*E,y); cx.fillStyle=VIVO; cx.fillText(p.id,x+r+3*E,y); } }));
+  return {marcas,elegidas,cv,url:opc?null:cv.toDataURL('image/jpeg',0.87),w,h:H,usados:[...usados].map(i=>S.colores[i]),limites:[...lim.values()].map(([a,b])=>[S.colores[a],S.colores[b]]),sin:sin>N*0.002,fuera:fuera>N*0.002};
 }
 
 /* color de las marcas de medida: el vivo que más se aparta de los colores que salen en los mapas */
