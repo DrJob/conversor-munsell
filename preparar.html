@@ -56,7 +56,7 @@
 <body>
 <div class="marco">
   <header>
-    <div class="eyebrow">Montcau · PC · preparar hoja v3</div>
+    <div class="eyebrow">Montcau · PC · preparar hoja v4</div>
     <h1>Preparar hoja de medida para el block-in</h1>
     <p>Carga un block-in de Color Study y esta página propone en qué puntos del póster medir con el Nix el color real de cada mancha. Las formas de las manchas no cambian. Al terminar descargas la guía para imprimir a tamaño real y la hoja de trabajo para la tableta.</p>
   </header>
@@ -72,6 +72,7 @@
     <div class="campo"><label for="nombre">Nombre de la hoja</label><input type="text" id="nombre" value="A1" style="width:200px"></div>
     <div class="campo"><label for="ancho">Tamaño real de la pieza de papel<small>En centímetros: ancho y alto.</small></label><div class="fila"><input type="number" id="ancho" value="25" step="0.1" min="1" aria-label="Ancho en centímetros"> × <input type="number" id="alto" value="16.5" step="0.1" min="1" aria-label="Alto en centímetros"> cm</div></div>
     <div class="campo"><label for="abertura">Abertura del Nix</label><select id="abertura" style="width:200px"><option value="2">2 mm</option><option value="5">5 mm</option></select></div>
+    <div class="campo"><label for="margenPapel">Margen hasta el borde del papel<small>Ningún punto se acerca más que esto al canto de la pieza. Con 3 mm, al medir pon otra hoja del mismo papel a tope contra el canto para que el Nix apoye plano. Súbelo a 8 si prefieres no acercarte al borde.</small></label><div class="fila"><input type="number" id="margenPapel" value="3" step="0.5" min="1.5" max="30" aria-label="Margen hasta el borde del papel en milímetros"> mm</div></div>
     <div class="fila" style="margin-top:12px"><button class="btn-primario" id="calcular">Calcular puntos</button></div>
     <div id="estado" role="status"></div>
   </section>
@@ -268,7 +269,7 @@ function distBorde(lab,w,h){ // distancia (px) al borde de mancha más cercano; 
 /* ---------- estado ---------- */
 const E={};   // todo el cálculo vive aquí
 const PXMM=5; // rejilla de trabajo: 5 px por milímetro de papel
-const MARGEN_PAPEL=8; // mm que hay que dejar hasta el borde del papel
+let MARGEN_PAPEL=3; // mm que hay que dejar hasta el borde del papel (casilla «Margen hasta el borde del papel»; hasta la v3 eran 8 fijos)
 
 function ponEstado(t,cls){const e=$('estado');e.textContent=t;e.className=cls||'';}
 const pausa=()=>new Promise(r=>setTimeout(r,20));
@@ -283,6 +284,7 @@ $('calcular').onclick=async()=>{
     if(!(anchoMM>10&&altoMM>10)){ponEstado('Revisa el tamaño de la pieza: ancho y alto en centímetros.','err');return;}
     btn.disabled=true; ponEstado('Leyendo la imagen simplificada…'); await pausa();
     E.nombre=$('nombre').value.trim()||'hoja'; E.anchoMM=anchoMM; E.altoMM=altoMM; E.abertura=+$('abertura').value;
+    { const mp=parseFloat(String($('margenPapel').value).replace(',','.')); MARGEN_PAPEL=Math.max(E.abertura/2+0.5, (mp>=0&&mp<=30)?mp:3); } // nunca menos que la abertura más medio milímetro
     E.gw=Math.round(anchoMM*PXMM); E.gh=Math.round(altoMM*PXMM);
     // 1. block-in
     const im=await leerImagen(fS); let bw=im.naturalWidth,bh=im.naturalHeight;
