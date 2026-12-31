@@ -440,9 +440,9 @@ function parseCSV(text,archivo){
   // a) resultados de «Medir block-in» de la tableta
   if(/^\s*COLORES\s*$/i.test(lines[0]||'')){
     const H=parseCSVLine(lines[1]||'',',').map(h=>h.trim()); const ix=n=>H.indexOf(n);
-    const nombres={}; let i=2, sin=0;
+    const nombres={}, elegidos={}; let i=2, sin=0;
     for(;i<lines.length;i++){ if(!lines[i].trim()||/^\s*PUNTOS\s*$/i.test(lines[i])) break;
-      const f=parseCSVLine(lines[i],','); nombres[+f[ix('color')]]=(f[ix('nombre')]||'').trim(); if(!(f[ix('munsell_medido')]||'').trim()) sin++; }
+      const f=parseCSVLine(lines[i],','); nombres[+f[ix('color')]]=(f[ix('nombre')]||'').trim(); if(ix('punto_elegido')>=0) elegidos[+f[ix('color')]]=(f[ix('punto_elegido')]||'').trim(); if(!(f[ix('munsell_medido')]||'').trim()) sin++; }
     while(i<lines.length&&!/^\s*PUNTOS\s*$/i.test(lines[i])) i++;
     const HP=parseCSVLine(lines[i+1]||'',',').map(h=>h.trim()); const ip=n=>HP.indexOf(n); const porNum=new Map();
     for(let r=i+2;r<lines.length;r++){ if(!lines[r].trim()) continue; const f=parseCSVLine(lines[r],','); const mun=(f[ip('munsell_medido')]||'').trim(); if(!mun) continue;
@@ -456,7 +456,7 @@ function parseCSV(text,archivo){
       if(maxD>UMBRAL_PUNTOS){ grupos=ps.map(x=>[x]); let junta=true;
         while(junta){ junta=false; for(let a=0;a<grupos.length&&!junta;a++) for(let b=a+1;b<grupos.length&&!junta;b++)
             if(grupos[a].every(x=>grupos[b].every(y=>dE00(x.lab,y.lab)<=2))){ grupos[a]=grupos[a].concat(grupos[b]); grupos.splice(b,1); junta=true; } } }
-      grupos.forEach(g=>{ const q=elige(g); cols.push({num:n,nombre:nombres[n]||'',...q.p,rgb:labToSRGB(q.lab[0],q.lab[1],q.lab[2],WP.D65),LAB:q.lab,pids:g.map(x=>x.id),prep:q.id,partido:grupos.length>1}); }); });
+      grupos.forEach(g=>{ const q=elige(g); cols.push({num:n,nombre:nombres[n]||'',...q.p,rgb:labToSRGB(q.lab[0],q.lab[1],q.lab[2],WP.D65),LAB:q.lab,pids:g.map(x=>x.id),prep:q.id,partido:grupos.length>1,ele:g.some(x=>x.id===elegidos[n])}); }); });
     const m=base.match(/^Blockin_(.+?)_resultados/i);
     return {tipo:'medido',seccion:m?m[1].replace(/_/g,' '):base,cols,nota:sin?`${plural(sin,'color','colores')} sin medir, que he dejado fuera`:''};
   }
@@ -506,7 +506,7 @@ function parsePegado(text){ // una línea por color: «nombre; notación Munsell
 function anadeFuente(tipo,seccion,archivo,fecha,cols,extra){
   const id=sigFuente++;
   S.fuentes.push({id,tipo,seccion,archivo,fecha:fecha||'',n:cols.length,tubosCS:(extra&&extra.tubos)||[],nota:(extra&&extra.nota)||''});
-  cols.forEach(c=>S.colores.push({id:id+'-'+c.num+'-'+S.colores.length,fid:id,num:c.num,nombre:c.nombre||'',h:c.h,V:c.V,C:c.C,neutro:!!c.neutro,rgb:c.rgb,lab:c.lab||null,LAB:c.LAB||null,pids:c.pids||null,prep:c.prep||null}));
+  cols.forEach(c=>S.colores.push({id:id+'-'+c.num+'-'+S.colores.length,fid:id,num:c.num,nombre:c.nombre||'',h:c.h,V:c.V,C:c.C,neutro:!!c.neutro,rgb:c.rgb,lab:c.lab||null,LAB:c.LAB||null,pids:c.pids||null,prep:c.prep||null,ele:!!c.ele}));
   return id;
 }
 async function leeArchivos(files){
@@ -922,7 +922,8 @@ function mapaHoja(h,opc){ opc=opc||null;
     return n; };
   // manchas cuyo color se partió porque sus puntos midieron distinto: se reparten por cercanía a los puntos
   for(let i0=0;i0<N;i0++){ if(ID[i0]!==-9||marca[i0]>0) continue; const k=K[i0]; const n=riega(K,i0,++nc); const pts=ptsK[k];
-    if(!pts.length){ for(let j=0;j<n;j++) ID[pila[j]]=-3; continue; }
+    if(!pts.length){ // sin puntos situados: la mancha lleva la lectura que se eligió al medir, si se sabe cuál fue
+      const ce=deK[k].find(i=>S.colores[i].ele); for(let j=0;j<n;j++) ID[pila[j]]= ce!=null? ce : -3; continue; }
     const dentro=pts.filter(p=>marca[p.y*w+p.x]===nc); const distintos=new Set(dentro.map(p=>p.ci));
     if(distintos.size===1){ const ci=dentro[0].ci; for(let j=0;j<n;j++) ID[pila[j]]=ci; }
     else { const uso= dentro.length? dentro : pts; let sx=0,sy=0; if(!dentro.length){ for(let j=0;j<n;j++){sx+=pila[j]%w; sy+=(pila[j]/w)|0;} sx/=n; sy/=n; }
@@ -1155,7 +1156,7 @@ function hacerPDF(){
     y+=filas*(cw+6.3)+0.6;
     const n=Math.min(cols.length,por), xa=MX, xb=MX+n*(cw+g)-g, xm=(xa+xb)/2; d.setDrawColor(...SUAVE); d.setLineWidth(0.25);
     if(n>=6){ d.line(xa,y,xm-2,y); d.line(xa,y,xa+1.4,y-0.8); d.line(xa,y,xa+1.4,y+0.8); d.line(xm+2,y,xb,y); d.line(xb,y,xb-1.4,y-0.8); d.line(xb,y,xb-1.4,y+0.8);
-      txt(f.tipo==='neutros'?'más negro: baja el valor':'más madre: baja el valor',xa,y+3.8,8,false,SUAVE); txt('más blanco: sube el valor',xb,y+3.8,8,false,SUAVE,'right'); y+=7; } else y+=2.5; };
+      txt(f.tipo==='neutros'?'más negro: baja el valor':'más madre: baja el valor',xa,y+3.8,8,false,SUAVE); if(xb-xa>=70){ txt('más blanco: sube el valor',xb,y+3.8,8,false,SUAVE,'right'); y+=7; } else { txt('más blanco: sube el valor',xa,y+7.4,8,false,SUAVE); y+=10.6; } /* escalera corta: los dos rótulos no caben en una línea */ } else y+=2.5; };
   const eq=f=>{ const cs=f.r.comps.map(comp).filter(Boolean); const ps=[]; cs.forEach((c,i)=>{ ps.push({txt:c.txt,rgb:c.rgb,tras:i<cs.length-1?'+':'='}); });
     ps.push(f.r.comps[0]==='G'?{txt:`${min(f.nombre)} (a su valor)`,rgb:munsellToSRGB(f.H,(f.vMin+f.vMax)/2,Math.max(1,f.Ct))}:{txt:`${f.k?'Madre '+f.k:'madre'} (oscura, sin blanco)`,rgb:f.rgb}); return ps; };
   madres.forEach(f=>escalera(f,rot(f),eq(f)));
@@ -1215,14 +1216,14 @@ function hacerPDF(){
     // anexo: de qué ficha calculada sale cada una
     const filas=S.colores.map(c=>({c,calc:fichaCalculada(c),libro:fichasLibro(c)})).sort((a,b)=>((a.calc.pag==null?1000:a.calc.pag)-(b.calc.pag==null?1000:b.calc.pag))||b.calc.V-a.calc.V||a.calc.C-b.calc.C||a.c.pn-b.c.pn);
     nueva(); h2('Anexo · fichas de aproximación, por página');
-    parrafo('La ficha calculada es la más cercana al color. Cuando cae entre dos fichas de tu libro, van las dos: un valor en .5 da las de valor entero de arriba y de abajo; un croma entre dos columnas, las dos; y el croma /1, que tu libro solo trae en las páginas 5 y 10, va a la más cercana al tono.',{size:9.4,color:SUAVE});
+    parrafo('La notación es el color exacto: en los colores medidos, la lectura Lab del Nix convertida a Munsell. A su derecha, las fichas de tu libro entre las que cae. Si el valor queda a media altura entre dos filas, van la de arriba y la de abajo; si el croma queda entre dos columnas, las dos; y el croma /1, que tu libro solo trae en las páginas 5 y 10, va a la más cercana al tono. Compara la notación con las fichas para saber hacia cuál tira el color.',{size:9.4,color:SUAVE});
     const CWd=(AN-6)/2, xP=0, xC=15, xN=38, xL=unica?49:66; fuente(8.6,true);
     const prep=filas.map((r,i)=>{ const pag=r.calc.pag==null?'N':hueText(r.calc.pag); const ant=filas[i-1]; const pagAnt=ant?(ant.calc.pag==null?'N':hueText(ant.calc.pag)):null;
       const lib=r.libro.map(f=>f.txt); const lineas=[]; let cur=''; fuente(8.6,true); lib.forEach(t=>{ const prueba=cur?cur+' · '+t:t; if(cur&&d.getTextWidth(prueba)>CWd-xL-1){ lineas.push(cur); cur=t; } else cur=prueba; }); if(cur) lineas.push(cur);
-      return {_pag:pag,_calc:r.calc.txt,pag:pag!==pagAnt?pag:'',calc:(ant&&ant.calc.txt===r.calc.txt)?'':r.calc.txt,n:unica?String(r.c.pn):origen(r.c).split(' · ').slice(0,2).join(' · '),lineas,alto:lineas.length*4+1.6,nuevaPag:pag!==pagAnt}; });
-    let col=0, yc=y; const cabT=()=>{ const x=MX+col*(CWd+6); d.setFillColor(238,236,232); d.rect(x,yc,CWd,5.6,'F'); txt('Página',x+xP+1,yc+3.9,8.2,true,TINTA); txt('Calculada',x+xC,yc+3.9,8.2,true,TINTA); txt(unica?'N.º':'Color',x+xN,yc+3.9,8.2,true,TINTA); txt('En tu libro',x+xL,yc+3.9,8.2,true,TINTA); yc+=6.6; };
+      return {_pag:pag,_calc:r.calc.txt,pag:pag!==pagAnt?pag:'',calc:notacion(r.c),n:unica?String(r.c.pn):origen(r.c).split(' · ').slice(0,2).join(' · '),lineas,alto:lineas.length*4+1.6,nuevaPag:pag!==pagAnt}; });
+    let col=0, yc=y; const cabT=()=>{ const x=MX+col*(CWd+6); d.setFillColor(238,236,232); d.rect(x,yc,CWd,5.6,'F'); txt('Página',x+xP+1,yc+3.9,8.2,true,TINTA); txt('Notación',x+xC,yc+3.9,8.2,true,TINTA); txt(unica?'N.º':'Color',x+xN,yc+3.9,8.2,true,TINTA); txt('En tu libro',x+xL,yc+3.9,8.2,true,TINTA); yc+=6.6; };
     const yTop=y; cabT();
-    prep.forEach(r=>{ if(yc+r.alto>BOT){ if(col===0){ col=1; yc=yTop; } else { nueva(); col=0; yc=y; } cabT(); r.pag=r._pag; r.calc=r._calc; }
+    prep.forEach(r=>{ if(yc+r.alto>BOT){ if(col===0){ col=1; yc=yTop; } else { nueva(); col=0; yc=y; } cabT(); r.pag=r._pag; }
       const x=MX+col*(CWd+6); if(r.nuevaPag){ d.setDrawColor(...LINEA); d.setLineWidth(0.2); d.line(x,yc-0.8,x+CWd,yc-0.8); }
       if(r.pag) txt(r.pag,x+xP+1,yc+3,8.6,true,ACENTO); if(r.calc) txt(r.calc,x+xC,yc+3,8.6,false,TINTA); txt(r.n,x+xN,yc+3,8.6,false,SUAVE);
       r.lineas.forEach((l,i)=>txt(l,x+xL,yc+3+i*4,8.6,true,TINTA)); yc+=r.alto; });
