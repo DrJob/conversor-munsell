@@ -97,7 +97,7 @@
 <body>
 <div class="marco">
   <header>
-    <div class="eyebrow">Montcau · tableta · comparar mezcla v3 (prueba)</div>
+    <div class="eyebrow">Montcau · tableta · comparar mezcla v4 (prueba)</div>
     <h1>Comparar una mezcla con su color objetivo</h1>
     <p>Para los colores que no caen en una ficha del libro. Fotografía tu mezcla rodeada de las fichas vecinas: como sé qué notación tiene cada ficha y veo cómo ha salido en la foto, calculo cómo se vería ahí el color objetivo y te digo cuánto se aparta tu mezcla en valor, croma y tono. Es una segunda opinión: la tira de acetato contra el póster sigue mandando.</p>
   </header>
@@ -109,6 +109,8 @@
     <div class="campo" id="filaSel" hidden><label for="sel">Color del documento</label><select id="sel"></select></div>
     <div class="campo"><label for="nota">O escribe la notación<small>Tono, valor y croma: 9.2YR 5.3/1.6</small></label>
       <div class="fila"><input type="text" id="nota" style="max-width:200px" placeholder="9.2YR 5.3/1.6" autocomplete="off"><button class="btn-sec mini" id="usar">Usar esta</button></div></div>
+    <div class="campo"><label for="labL">O una lectura del Nix<small>Los tres números L*, a*, b* de Nix Toolkit, en D65. Se convierte a Munsell igual que en el conversor de la tableta, con el ajuste de tono a tu libro.</small></label>
+      <div class="fila"><input type="text" id="labL" inputmode="decimal" style="max-width:86px" placeholder="L*" aria-label="L*" autocomplete="off"><input type="text" id="labA" inputmode="text" style="max-width:86px" placeholder="a*" aria-label="a*" autocomplete="off"><input type="text" id="labB" inputmode="text" style="max-width:86px" placeholder="b*" aria-label="b*" autocomplete="off"><button class="btn-sec mini" id="usarLab">Convertir y usar</button></div></div>
     <div id="objetivo" class="fila" style="margin-top:10px"></div>
   </section>
 
@@ -574,6 +576,15 @@ function inicia(){
   $('sel').onchange=()=>{ const x=E.proy[+$('sel').value]; if(!$('sel').value||!x) return; $('nota').value=''; ponObjetivo(x.c,x.rot+(x.c.nombre?' · '+x.c.nombre:'')); };
   const usar=()=>{ const c=parseNotacion($('nota').value); if(!c){ $('objetivo').innerHTML='<span class="estado err">No entiendo esa notación. Escríbela con tono, valor y croma, por ejemplo 9.2YR 5.3/1.6.</span>'; return; } if($('sel')) $('sel').value=''; ponObjetivo(c,''); };
   $('usar').onclick=usar; $('nota').onkeydown=e=>{ if(e.key==='Enter') usar(); };
+  const usarLab=()=>{ const lee=id=>{ const t=String($(id).value).trim().replace(',','.').replace(/[−–]/g,'-'); return /^-?\d+(\.\d+)?$/.test(t)?parseFloat(t):NaN; };
+    const L=lee('labL'),a=lee('labA'),b=lee('labB'); const err=t=>{ $('objetivo').innerHTML='<span class="estado err">'+t+'</span>'; };
+    if(!isFinite(L)||!isFinite(a)||!isFinite(b)) return err('Faltan números: escribe L*, a* y b*, por ejemplo 59,30 · 13,44 · 32,09.');
+    if(L<0||L>100) return err('L* debe estar entre 0 y 100 (has escrito '+L+'). Revisa el orden: L*, a*, b*.');
+    if(Math.abs(a)>128||Math.abs(b)>128) return err('a* y b* no pasan de 128 en un color real. Revisa los números.');
+    const m=labToMunsell(L,a,b,'D65',true); if(!m) return err('No he podido convertir esa lectura.');
+    const c={h:m.h,V:m.V,C:m.C,neutro:m.neutro}; if($('sel')) $('sel').value=''; $('nota').value=notacion(c);
+    ponObjetivo(c,'Lectura del Nix '+[L,a,b].map(v=>String(v).replace('.',',')).join(' · ')); };
+  $('usarLab').onclick=usarLab; ['labL','labA','labB'].forEach(id=>$(id).onkeydown=e=>{ if(e.key==='Enter') usarLab(); });
   $('vecina').onclick=()=>{ const ya=new Set(E.refs.map(r=>r.txt)); fichasRef(E.obj,true).forEach(f=>{ if(!ya.has(f.txt)) E.refs.push(nuevaRef(f)); }); E.act=items().findIndex(x=>!x.pos); if(E.act<0) E.act=0; pinta(); };
   $('anadir').onclick=()=>{ const c=parseNotacion($('otra').value); if(!c) return; const f={txt:notacion(c),h:c.neutro?NaN:c.h,V:c.V,C:c.neutro?0:c.C}; if(E.refs.some(r=>r.txt===f.txt)) return; E.refs.push(nuevaRef(f)); $('otra').value=''; E.act=items().findIndex(x=>!x.pos); if(E.act<0) E.act=0; pinta(); };
   $('camara').onchange=e=>{ cargaFoto(e.target.files[0]); e.target.value=''; }; $('galeria').onchange=e=>{ cargaFoto(e.target.files[0]); e.target.value=''; };
